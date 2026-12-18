@@ -1,0 +1,134 @@
+'use client';
+
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ApiError } from '@/lib/api';
+import { initials, seatPercent } from '@/lib/format';
+import { Mark } from './mark';
+
+export { Mark };
+
+export function PageHead({ eyebrow, title, children, actions }: { eyebrow?: string; title: string; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="page-head">
+      <div>
+        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
+      {actions && <div className="actions-row">{actions}</div>}
+    </header>
+  );
+}
+
+export function Meter({ used, limit, label }: { used: number; limit: number; label: string }) {
+  return (
+    <div className="meter" role="img" aria-label={label}>
+      <span style={{ width: `${seatPercent(used, limit)}%` }} />
+    </div>
+  );
+}
+
+export function Avatar({ name, accent = false }: { name: string; accent?: boolean }) {
+  return (
+    <span className={accent ? 'avatar avatar-acc' : 'avatar'} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
+
+export function ErrorNote({ error }: { error: unknown }) {
+  if (!error) return null;
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    <div className="notice notice-bad" role="alert">
+      {message}
+    </div>
+  );
+}
+
+export function fieldError(error: unknown, field: string): string | undefined {
+  return error instanceof ApiError ? error.fields[field] : undefined;
+}
+
+/** A small spinning ring. It stops spinning for people who ask for less motion. */
+export function Spinner({ size = 18 }: { size?: number }) {
+  return <span className="spinner" style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
+/** Inline loader for a card or section while its data loads. */
+export function Loading({ label = 'Loading' }: { label?: string }) {
+  return (
+    <p className="loading" role="status">
+      <Spinner />
+      {label}…
+    </p>
+  );
+}
+
+/** Whole-page loader: the mark with a spinner under it, centred on the screen. */
+export function PageLoader({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div className="page-loader" role="status">
+      <Mark size={44} />
+      <Spinner size={22} />
+      <span className="muted">{label}…</span>
+    </div>
+  );
+}
+
+/** What a list or table shows when there is nothing in it yet. */
+export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <span className="empty-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 13l2.5-7h11L20 13" />
+          <path d="M4 13v5a1 1 0 001 1h14a1 1 0 001-1v-5h-5l-1.5 2h-3L9 13z" />
+        </svg>
+      </span>
+      <b>{title}</b>
+      {children && <p className="small muted">{children}</p>}
+      {action}
+    </div>
+  );
+}
+
+/** Loads data once and on demand. `reload` keeps the old data on screen while it refetches. */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
+  const [data, setData] = useState<T>();
+  const [error, setError] = useState<unknown>();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const run = useCallback(load, deps);
+  const reload = useCallback(async () => {
+    try {
+      setData(await run());
+      setError(undefined);
+    } catch (e) {
+      setError(e);
+    }
+  }, [run]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  return { data, error, reload };
+}
+
+/** Runs an action, tracking whether it is in flight and its last error. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const run = useCallback(async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      setError(e);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  return { busy, error, run, setError };
+}

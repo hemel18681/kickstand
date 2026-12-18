@@ -1,0 +1,65 @@
+# Full local stack: Postgres, Mailpit (catches email), the API and the web app.
+#   docker compose up --build
+#   docker compose exec api node dist/scripts/seed.js     # demo data
+# Web: http://localhost:3000   Mail: http://localhost:8025
+#
+# Optional AWS practice with LocalStack (free, local):  docker compose --profile aws up
+name: kickstand
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kickstand
+      POSTGRES_PASSWORD: kickstand
+      POSTGRES_DB: kickstand
+    ports: ['5432:5432']
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kickstand']
+      interval: 5s
+      retries: 10
+
+  mail:
+    image: axllent/mailpit:latest
+    ports: ['8025:8025', '1025:1025']
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://kickstand:kickstand@db:5432/kickstand
+      APP_URL: http://localhost:3000
+      ADMIN_EMAILS: founder@kickstand.dev
+      BILLING_PROVIDER: ${BILLING_PROVIDER:-fake}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_PRO: ${STRIPE_PRICE_PRO:-}
+      STRIPE_PRICE_BUSINESS: ${STRIPE_PRICE_BUSINESS:-}
+      MAIL_TRANSPORT: smtp
+      SMTP_URL: smtp://mail:1025
+      # Plain http on localhost, so the browser must be allowed to send the cookie without TLS.
+      COOKIE_SECURE: 'false'
+      TRUST_PROXY: '0'
+    ports: ['3001:3001']
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_ORIGIN: http://api:3001
+    depends_on: [api]
+    ports: ['3000:3000']
+
+  localstack:
+    profiles: [aws]
+    image: localstack/localstack:latest
+    environment:
+      SERVICES: sqs,sns,secretsmanager
+    ports: ['4566:4566']
+
+volumes:
+  db:

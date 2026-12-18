@@ -1,0 +1,13 @@
+{
+  "//": "Type-checks the tests, which reach into the API's plan list. Kept apart so the web Docker build needs only apps/web.",
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next"
+  ]
+}
