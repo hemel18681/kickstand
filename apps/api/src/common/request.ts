@@ -8,6 +8,8 @@ export interface SessionUser {
   name: string;
   emailVerified: boolean;
   isPlatformAdmin: boolean;
+  twoFactorEnabled: boolean;
+  avatarUrl: string | null;
 }
 
 export interface OrgContext {

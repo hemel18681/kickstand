@@ -1,4 +1,4 @@
-import { loadConfig } from '../src/config';
+import { inboxMode, loadConfig } from '../src/config';
 
 describe('config', () => {
   it('has safe defaults for local development', () => {
@@ -31,5 +31,18 @@ describe('config', () => {
       'founder@example.com',
       'ops@example.com',
     ]);
+  });
+
+  it('shows the email inbox only on a local development setup, unless told', () => {
+    expect(inboxMode(undefined, 'development', 'log', 'http://localhost:3200')).toBe('local');
+    expect(inboxMode(undefined, 'development', 'log', 'http://127.0.0.1:3000')).toBe('local');
+    expect(inboxMode(undefined, 'development', 'smtp', 'http://localhost:3200')).toBe('off');
+    expect(inboxMode(undefined, 'development', 'log', 'https://demo.example.com')).toBe('off');
+    expect(inboxMode(undefined, 'production', 'log', 'http://localhost:3200')).toBe('off');
+    expect(inboxMode(undefined, 'test', 'log', 'http://localhost:3200')).toBe('off');
+    expect(inboxMode(true, 'production', 'smtp', 'https://demo.example.com')).toBe('demo');
+    expect(inboxMode(false, 'development', 'log', 'http://localhost:3200')).toBe('off');
+    expect(loadConfig({ DEMO_INBOX: 'true' }).inbox).toBe('demo');
+    expect(loadConfig({}).publicDemo).toBe(false);
   });
 });

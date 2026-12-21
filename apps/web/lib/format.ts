@@ -1,4 +1,4 @@
-import type { AuditEntry, Role } from './types.ts';
+import type { AuditEntry, Member, Role } from './types.ts';
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member' };
 export const roleLabel = (r: Role) => ROLE_LABEL[r] ?? r;
@@ -39,42 +39,122 @@ function planName(id: string | null): string {
   return id.charAt(0).toUpperCase() + id.slice(1);
 }
 
-/** One readable line for an audit log entry. */
+/** "1 person", "3 people", "1 member", "2 members". Irregular plurals are passed in. */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** Who did it, for an audit line. Entries with no person behind them come from Kickstand itself (billing, renewals). */
+export const actorName = (e: AuditEntry) => e.actor?.name ?? 'Kickstand';
+
+/** One readable line for an audit log entry. People are named by their current name when the API knows it. */
 export function describeActivity(e: AuditEntry): string {
-  const who = e.actor?.name ?? 'Kickstand';
+  const who = actorName(e);
   const meta = e.metadata ?? {};
+  const target = e.targetName || e.target;
   const role = typeof meta.role === 'string' ? roleLabel(meta.role as Role).toLowerCase() : undefined;
   switch (e.action) {
     case 'org.created':
       return `${who} created the workspace`;
     case 'org.renamed':
-      return `${who} renamed the workspace to ${e.target}`;
+      return typeof meta.from === 'string' ? `${who} renamed the workspace from ${meta.from} to ${e.target}` : `${who} renamed the workspace to ${e.target}`;
+    case 'org.ownership_transferred':
+      return `${who} handed ownership to ${target}`;
     case 'member.invited':
       return `${who} invited ${e.target}${role ? ` as ${role}` : ''}`;
+    case 'invitation.resent':
+      return `${who} sent a new invitation link to ${e.target}`;
     case 'member.joined':
       return `${who} joined the workspace${role ? ` as ${role}` : ''}`;
     case 'member.role_changed': {
       const to = typeof meta.to === 'string' ? roleLabel(meta.to as Role).toLowerCase() : 'member';
-      return `${who} made ${e.target} ${article(to)} ${to}`;
+      return `${who} made ${target} ${article(to)} ${to}`;
     }
     case 'member.removed':
-      return `${who} removed ${e.target}`;
+      return `${who} removed ${target}`;
     case 'member.left':
       return `${who} left the workspace`;
     case 'invitation.revoked':
       return `${who} cancelled the invitation for ${e.target}`;
     case 'billing.checkout_started':
       return `${who} started checkout for ${planName(e.target)}`;
-    case 'billing.plan_changed':
-      return `Plan changed to ${planName(e.target)}`;
+    case 'billing.plan_changed': {
+      const from = typeof meta.from === 'string' && meta.from !== e.target ? ` from ${planName(meta.from)}` : '';
+      return e.actor ? `${who} changed the plan${from} to ${planName(e.target)}` : `Plan changed${from} to ${planName(e.target)}`;
+    }
+    case 'billing.cancel_scheduled':
+      return typeof meta.endsAt === 'string'
+        ? `${who} cancelled ${planName(e.target)}. It ends ${formatDate(meta.endsAt)}`
+        : `${who} cancelled ${planName(e.target)}`;
+    case 'billing.resumed':
+      return `${who} resumed ${planName(e.target)}`;
+    case 'apikey.created':
+      return `${who} created the API key "${e.target}"`;
+    case 'apikey.revoked':
+      return `${who} revoked the API key "${e.target}"`;
+    case 'webhook.created':
+      return `${who} added a webhook for ${e.target}`;
+    case 'webhook.updated':
+      return `${who} changed the webhook for ${e.target}`;
+    case 'webhook.deleted':
+      return `${who} deleted the webhook for ${e.target}`;
     case 'admin.org_suspended':
       return 'A platform admin suspended the workspace';
     case 'admin.org_unsuspended':
-      return 'A platform admin lifted the suspension';
+      return 'A platform admin restored the workspace';
     default:
       return `${who}: ${e.action}${e.target ? ` (${e.target})` : ''}`;
   }
 }
+
+/** Cents to a price: 1900 -> "$19.00", -650 -> "-$6.50". */
+export function cents(amount: number): string {
+  const abs = Math.abs(amount) / 100;
+  return `${amount < 0 ? '-' : ''}$${abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** A short name for the browser and system behind a session: "Chrome on Windows". */
+export function deviceLabel(userAgent: string | null): string {
+  if (!userAgent) return 'Unknown device';
+  const browser = /Edg\//.test(userAgent)
+    ? 'Edge'
+    : /OPR\//.test(userAgent)
+      ? 'Opera'
+      : /Firefox\//.test(userAgent)
+        ? 'Firefox'
+        : /Chrome\//.test(userAgent)
+          ? 'Chrome'
+          : /Safari\//.test(userAgent)
+            ? 'Safari'
+            : /curl|node|undici/i.test(userAgent)
+              ? 'A script'
+              : 'A browser';
+  const os = /Windows/.test(userAgent)
+    ? 'Windows'
+    : /iPhone|iPad/.test(userAgent)
+      ? 'iOS'
+      : /Android/.test(userAgent)
+        ? 'Android'
+        : /Mac OS X/.test(userAgent)
+          ? 'macOS'
+          : /Linux/.test(userAgent)
+            ? 'Linux'
+            : '';
+  return os ? `${browser} on ${os}` : browser;
+}
+
+/** "Expires in 3 days", "Expires tomorrow", "Expired". */
+export function expiresLabel(iso: string, now: Date = new Date()): string {
+  const ms = new Date(iso).getTime() - now.getTime();
+  if (ms <= 0) return 'Expired';
+  const days = Math.floor(ms / 86_400_000);
+  if (days >= 2) return `Expires in ${days} days`;
+  if (days === 1) return 'Expires tomorrow';
+  const hours = Math.max(1, Math.floor(ms / 3_600_000));
+  return `Expires in ${plural(hours, 'hour')}`;
+}
+
+export const planLabel = planName;
 
 /** What the signed-in person may do to a member. Mirrors the API's rules; the API still decides. */
 export function memberActions(me: Role, target: Role, isSelf: boolean, owners: number) {
@@ -84,6 +164,13 @@ export function memberActions(me: Role, target: Role, isSelf: boolean, owners: n
     remove: !lastOwner && (isSelf || me === 'owner' || (me === 'admin' && target === 'member')),
     lastOwner,
   };
+}
+
+const ROLE_ORDER: Record<Role, number> = { owner: 0, admin: 1, member: 2 };
+
+/** Owners first, then admins, then members; inside a role, whoever joined first. The list no longer jumps around after a change. */
+export function sortMembers(list: Member[]): Member[] {
+  return [...list].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || a.joinedAt.localeCompare(b.joinedAt) || a.name.localeCompare(b.name));
 }
 
 /** Roles a person may hand out in an invitation. */

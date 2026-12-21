@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
-import { DEMO_MODE } from '@/lib/demo';
-import { roleLabel } from '@/lib/format';
+import { planLabel, roleLabel } from '@/lib/format';
 import { navItems, pageTitle } from '@/lib/nav';
+import { useConfig } from './config';
+import { DemoBar } from './demo-bar';
 import { Logo } from './logo';
 import { useSession } from './session';
-import { Avatar, EmptyState } from './ui';
+import { Avatar, EmptyState, PageLoader } from './ui';
+import { SuspendedBanner, VerifyBanner } from './verify-banner';
 
 const paths: Record<string, ReactNode> = {
   home: (
@@ -41,6 +43,7 @@ const paths: Record<string, ReactNode> = {
   shield: <path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" />,
   out: <path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 16l4-4-4-4M14 12H4" />,
   mail: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
+  code: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
 };
@@ -55,13 +58,21 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { me, workspace, selectWorkspace } = useSession();
+  const config = useConfig();
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const items = navItems({ role: workspace?.role, demo: DEMO_MODE, platformAdmin: me.user.isPlatformAdmin });
+  const items = navItems({ role: workspace?.role, inbox: config.inbox, platformAdmin: me.user.isPlatformAdmin });
   const title = pageTitle(pathname, items);
+  // A platform admin who belongs to no workspace has nothing to see on the overview: the admin panel is their home.
+  const adminHome = !workspace && me.user.isPlatformAdmin && pathname === '/app';
+  const workspacePage = pathname.startsWith('/app') && !pathname.startsWith('/app/inbox');
+
+  useEffect(() => {
+    if (adminHome) router.replace('/admin');
+  }, [adminHome, router]);
 
   // A link press changes the page: close the phone menu so the new page is what they see.
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -86,11 +97,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function signOut() {
     await api('/auth/sign-out', { method: 'POST' }).catch(() => undefined);
-    router.replace('/sign-in');
+    window.localStorage.removeItem('kickstand.workspace');
+    router.replace('/sign-in?signed-out=1');
   }
+
+  if (adminHome) return <PageLoader label="Opening the admin panel" />;
 
   return (
     <div className="shell" data-menu={menuOpen ? 'open' : 'closed'}>
+      {config.publicDemo && <DemoBar />}
       <header className="topbar">
         <Logo href="/app" />
         <span className="topbar-title" aria-hidden="true">
@@ -107,16 +122,25 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Logo href="/app" />
         </div>
         {me.workspaces.length > 0 && (
-          <label className="workspace-select">
-            <span className="sr-only">Workspace</span>
-            <select value={workspace?.id} onChange={(e) => selectWorkspace(e.target.value)}>
-              {me.workspaces.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} · {roleLabel(w.role)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="workspace-select">
+            <label>
+              <span className="sr-only">Workspace</span>
+              {/* Names only, so long ones fit; the role and plan of the chosen one show underneath. */}
+              <select value={workspace?.id} onChange={(e) => selectWorkspace(e.target.value)} title={workspace?.name}>
+                {me.workspaces.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {workspace && (
+              <span className="small muted workspace-meta">
+                {roleLabel(workspace.role)} · {planLabel(workspace.plan)}
+                {workspace.suspended && ' · Suspended'}
+              </span>
+            )}
+          </div>
         )}
         {items.map((item, i) => (
           <Fragment key={item.href}>
@@ -128,7 +152,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Fragment>
         ))}
         <div className="me">
-          <Avatar name={me.user.name} accent />
+          <Avatar name={me.user.name} src={me.user.avatarUrl} accent />
           <div className="who">
             <b>{me.user.name}</b>
             <span>{me.user.email}</span>
@@ -138,8 +162,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </div>
       </nav>
-      <main className="content">
-        <div className="content-inner">{children}</div>
+      <main className="content" id="main">
+        <div className="content-inner">
+          {workspacePage && <VerifyBanner />}
+          {workspacePage && workspace?.suspended && <SuspendedBanner />}
+          {children}
+        </div>
       </main>
     </div>
   );
@@ -152,12 +180,12 @@ export function NoWorkspace() {
       <EmptyState
         title="You're not in a workspace yet"
         action={
-          <Link href="/app/settings" className="btn btn-primary">
+          <Link href="/app/settings?tab=workspace" className="btn btn-primary">
             Create a workspace
           </Link>
         }
       >
-        Create one in Settings, or ask a teammate to invite you.
+        Create one in Settings, or ask a teammate to send you an invitation.
       </EmptyState>
     </section>
   );

@@ -65,8 +65,14 @@ const schema = z
     MAIL_TRANSPORT: z.enum(['log', 'smtp', 'none']).default('log'),
     SMTP_URL: z.string().optional(),
     MAIL_FROM: z.string().default('Kickstand <no-reply@kickstand.local>'),
-    /** Demo only: lets anyone read the last emails at /api/dev/inbox. Never in a real deployment. */
+    /**
+     * Demo inbox at /api/dev/inbox. Unset: on for local development with MAIL_TRANSPORT=log
+     * (every email, on your own computer only); off everywhere else. true: the hosted-demo
+     * inbox (each visitor sees only their own mail, never reset links). false: always off.
+     */
     DEMO_INBOX: bool,
+    /** Hosted live demo: one-click sign-in as the seeded people, and a notice on every page. */
+    PUBLIC_DEMO: bool,
   })
   .superRefine((env, ctx) => {
     if (env.BILLING_PROVIDER === 'stripe') {
@@ -117,8 +123,23 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       prices: { pro: e.STRIPE_PRICE_PRO, business: e.STRIPE_PRICE_BUSINESS },
     },
     mail: { transport: e.MAIL_TRANSPORT, smtpUrl: e.SMTP_URL, from: e.MAIL_FROM },
-    demoInbox: e.DEMO_INBOX ?? false,
+    inbox: inboxMode(e.DEMO_INBOX, e.NODE_ENV, e.MAIL_TRANSPORT, e.APP_URL),
+    publicDemo: e.PUBLIC_DEMO ?? false,
   };
+}
+
+export type InboxMode = 'off' | 'local' | 'demo';
+
+/**
+ * 'local' shows every email (reset links too), so it is only allowed for a development
+ * server whose console runs on this computer. 'demo' is the privacy-safe hosted version.
+ */
+export function inboxMode(flag: boolean | undefined, nodeEnv: string, transport: string, appUrl: string): InboxMode {
+  if (flag === true) return 'demo';
+  if (flag === false) return 'off';
+  const host = new URL(appUrl).hostname;
+  const onThisComputer = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host);
+  return nodeEnv === 'development' && transport === 'log' && onThisComputer ? 'local' : 'off';
 }
 
 export const CONFIG = Symbol('CONFIG');

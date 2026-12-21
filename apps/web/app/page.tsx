@@ -1,41 +1,34 @@
 import Link from 'next/link';
-import { Logo } from '@/components/logo';
+import { SiteFooter, SiteHeader } from '@/components/site';
 import { money } from '@/lib/format';
 import { PRICING } from '@/lib/plans';
 
 const FEATURES = [
-  { title: 'Workspaces and roles', body: 'Owners, admins and members, with the rules enforced on the server. The last owner can never be removed by accident.' },
-  { title: 'Invitations that just work', body: 'Invite by email, see who is still pending, revoke with one click. Seats count pending invites so nobody goes over the plan.' },
-  { title: 'Stripe billing', body: 'Checkout, the customer portal and signed webhooks, handled once and in order. Failed payments show up in the app, not just in Stripe.' },
-  { title: 'Audit log', body: 'Every change to members, roles, plans and settings is recorded with who did it and when.' },
-  { title: 'Admin panel', body: 'See every workspace, its plan and owner, and suspend one when you need to. Only listed platform admins get in.' },
-  { title: 'Ready to ship', body: 'Secure cookie sessions, CSRF and rate limits, Docker images, CI, and a Terraform draft for AWS when you outgrow the free tier.' },
+  { title: 'Workspaces and roles', body: 'Owners, admins and members, with the rules checked on the server. The last owner can never be removed by accident, and ownership can be handed over.' },
+  { title: 'Invitations that just work', body: 'Invite by email, resend or copy the link, see when it runs out. Seats count pending invitations so nobody goes over the plan.' },
+  { title: 'Stripe billing', body: 'Checkout, plan changes with a price preview, cancel at the end of the period, invoices and the card on file. Failed payments show in the app.' },
+  { title: 'Activity log', body: 'Every change to members, roles, plans and settings, with who did it and when. Filter, search and download it as CSV.' },
+  { title: 'Security built in', body: 'Two-step sign-in with recovery codes, a list of signed-in devices, rate limits on sign-in and secure cookie sessions.' },
+  { title: 'For developers', body: 'API keys for your scripts and signed webhooks for your tools, plus an admin panel to see and suspend any workspace.' },
 ];
 
 const FAQ = [
-  { q: 'Can I run it for free?', a: 'Yes. It runs locally with no accounts at all, and the hosted demo uses free tiers: Vercel for the web app, Render for the API, Neon for Postgres and Stripe in test mode.' },
-  { q: 'What happens when I hit my seat limit?', a: 'New invitations are refused with a clear message and a link to upgrade. Nobody already in the workspace loses access.' },
+  {
+    q: 'Can I run it for free?',
+    a: 'Yes. It runs on your own computer with no accounts at all: Postgres runs inside the app, email lands in a local inbox and billing has an offline mode. To put it online you can use free tiers such as Vercel, Render and Neon with Stripe in test mode.',
+  },
+  { q: 'Is there a live demo?', a: 'The code includes a demo mode with sample workspaces and one-click sign-in. A public hosted demo is coming soon; until then, run it locally in a few minutes.' },
+  { q: 'What happens when I hit my seat limit?', a: 'New invitations are refused with a clear message and a link to a bigger plan. Nobody already in the workspace loses access.' },
   { q: 'Can someone see another workspace by guessing its id?', a: 'No. Every workspace route checks membership first and answers "not found" for anyone outside it.' },
-  { q: 'Is my card stored here?', a: 'No. Stripe Checkout and the Stripe customer portal handle all card details; this app only stores Stripe ids.' },
+  { q: 'Is my card stored here?', a: 'No. Stripe Checkout and the Stripe customer portal handle all card details; this app only keeps Stripe ids and the last four digits to show you.' },
 ];
 
 export default function Home() {
   return (
     <>
-      <header className="site-head">
-        <Logo />
-        <nav className="site-nav" aria-label="Main">
-          <a href="#features" className="nav-optional">Features</a>
-          <a href="#pricing" className="nav-optional">Pricing</a>
-          <a href="#faq" className="nav-optional">FAQ</a>
-          <Link href="/sign-in">Sign in</Link>
-          <Link href="/sign-up" className="btn btn-primary">
-            Start free
-          </Link>
-        </nav>
-      </header>
+      <SiteHeader home />
 
-      <main>
+      <main id="main">
         <section className="section hero">
           <div className="stack" style={{ flex: '1 1 460px', gap: 24 }}>
             <span className="chip chip-acc" style={{ alignSelf: 'flex-start' }}>
@@ -91,7 +84,7 @@ export default function Home() {
 
         <section id="features" className="section stack" style={{ gap: 32, paddingBottom: 80 }}>
           <h2 className="section-title">Everything around your product, already built</h2>
-          <div className="grid">
+          <div className="feature-grid">
             {FEATURES.map((f) => (
               <div key={f.title} className="card">
                 <h3>{f.title}</h3>
@@ -106,7 +99,7 @@ export default function Home() {
         <section id="pricing" className="section stack" style={{ gap: 32, paddingBottom: 80 }}>
           <div className="stack" style={{ gap: 8 }}>
             <h2 className="section-title">Simple pricing per workspace</h2>
-            <p className="muted">Seats include pending invitations. Change or cancel any time.</p>
+            <p className="muted">Seats include pending invitations. Change plans any time; a cancelled plan runs to the end of the month you paid for.</p>
           </div>
           <div className="tiers">
             {PRICING.map((p) => (
@@ -125,7 +118,7 @@ export default function Home() {
                     <li key={f}>{f}</li>
                   ))}
                 </ul>
-                <Link href="/sign-up" className={p.id === 'pro' ? 'btn btn-primary btn-block' : 'btn btn-block'}>
+                <Link href={p.id === 'free' ? '/sign-up' : `/sign-up?plan=${p.id}`} className={p.id === 'pro' ? 'btn btn-primary btn-block' : 'btn btn-block'}>
                   {p.priceMonthly === 0 ? 'Start free' : `Start with ${p.name}`}
                 </Link>
               </div>
@@ -148,10 +141,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="section row" style={{ justifyContent: 'space-between', alignItems: 'center', paddingTop: 32, paddingBottom: 48, borderTop: '1px solid var(--line)' }}>
-        <Logo />
-        <p className="small muted">Open-source SaaS starter. NestJS, Next.js, Postgres and Stripe.</p>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

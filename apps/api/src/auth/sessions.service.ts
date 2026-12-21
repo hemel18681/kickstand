@@ -13,6 +13,8 @@ interface SessionRow {
   name: string;
   email_verified_at: Date | null;
   is_platform_admin: boolean;
+  totp_enabled_at: Date | null;
+  avatar_url: string | null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -40,7 +42,7 @@ export class SessionsService {
     const tokenHash = sha256(token);
     const [row] = await this.db.query<SessionRow>(
       `select s.id as session_id, s.expires_at, s.last_seen_at,
-              u.id, u.email, u.name, u.email_verified_at, u.is_platform_admin
+              u.id, u.email, u.name, u.email_verified_at, u.is_platform_admin, u.totp_enabled_at, u.avatar_url
          from sessions s join users u on u.id = s.user_id
         where s.token_hash = $1`,
       [tokenHash],
@@ -64,8 +66,33 @@ export class SessionsService {
         name: row.name,
         emailVerified: row.email_verified_at !== null,
         isPlatformAdmin: row.is_platform_admin,
+        twoFactorEnabled: row.totp_enabled_at !== null,
+        avatarUrl: row.avatar_url,
       },
     };
+  }
+
+  /** Where this person is signed in, newest activity first. */
+  async list(userId: string, currentTokenHash?: string) {
+    const rows = await this.db.query<{ id: string; token_hash: string; user_agent: string | null; ip: string | null; last_seen_at: Date; created_at: Date }>(
+      `select id, token_hash, user_agent, ip, last_seen_at, created_at from sessions
+        where user_id = $1 and expires_at > now() order by last_seen_at desc limit 50`,
+      [userId],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      userAgent: r.user_agent,
+      ip: r.ip,
+      lastSeenAt: r.last_seen_at,
+      createdAt: r.created_at,
+      current: r.token_hash === currentTokenHash,
+    }));
+  }
+
+  /** Signs out one of the person's own sessions. Returns false if it isn't theirs. */
+  async revokeById(userId: string, sessionId: string): Promise<boolean> {
+    const rows = await this.db.query('delete from sessions where id = $1 and user_id = $2 returning id', [sessionId, userId]);
+    return rows.length > 0;
   }
 
   async revoke(tokenHash: string) {

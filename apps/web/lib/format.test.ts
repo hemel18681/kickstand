@@ -57,7 +57,7 @@ test('API errors keep the message and field errors', () => {
   assert.ok(e instanceof ApiError);
   assert.equal(e.message, 'Check the form');
   assert.deepEqual(e.fields, { email: 'Enter a valid email' });
-  assert.equal(toApiError(429, undefined).message, 'Too many attempts. Wait a minute and try again.');
+  assert.equal(toApiError(429, undefined).message, 'Too many tries. Wait a minute and try again.');
 });
 
 test('the pricing page shows the same plans the API enforces', () => {

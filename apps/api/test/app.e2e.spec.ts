@@ -101,8 +101,8 @@ describe('Kickstand end to end', () => {
     const summary = (await owner.get(`/orgs/${orgId}/billing`).expect(200)).body;
     expect(summary).toMatchObject({ plan: { id: 'pro' }, status: 'active', seats: { used: 3, limit: 10 }, hasBillingAccount: true });
     await owner.post(`/orgs/${orgId}/invitations`, { email: 'barbara@example.com' }).expect(201);
-    // A second checkout is refused: plan changes go through the portal.
-    await owner.post(`/orgs/${orgId}/billing/checkout`, { plan: 'business' }).expect(409);
+    // A second checkout is refused: plan changes go through "Change plan".
+    expect((await owner.post(`/orgs/${orgId}/billing/checkout`, { plan: 'business' }).expect(409)).body.message).toMatch(/Change plan/);
     expect((await owner.post(`/orgs/${orgId}/billing/portal`).expect(200)).body.url).toMatch(/fake-portal/);
 
     // Roles: only owners change them, and the last owner can't step down.
@@ -215,16 +215,25 @@ describe('Kickstand end to end', () => {
     expect(stats.users).toBeGreaterThanOrEqual(8);
     expect(stats.plans.free).toBeGreaterThanOrEqual(1);
     const orgs = (await founder.get('/admin/orgs?q=someone').expect(200)).body;
-    expect(orgs).toEqual([expect.objectContaining({ name: "Someone's workspace", ownerEmail: 'someone@example.com', members: 1 })]);
+    expect(orgs).toMatchObject({ total: 1, page: 1, pageSize: 25 });
+    expect(orgs.items).toEqual([expect.objectContaining({ name: "Someone's workspace", ownerEmail: 'someone@example.com', members: 1 })]);
     const users = (await founder.get('/admin/users?q=founder').expect(200)).body;
-    expect(users).toEqual([expect.objectContaining({ email: 'founder@kickstand.test', platformAdmin: true })]);
+    expect(users.items).toEqual([expect.objectContaining({ email: 'founder@kickstand.test', platformAdmin: true })]);
 
-    // Suspending blocks changes but still lets members read.
-    const target = orgs[0].id as string;
-    await founder.post(`/admin/orgs/${target}/suspend`).expect(204);
+    // Suspending needs a reason, which members then see; it blocks changes but still lets them read.
+    const target = orgs.items[0].id as string;
+    await founder.post(`/admin/orgs/${target}/suspend`).expect(400);
+    await founder.post(`/admin/orgs/${target}/suspend`, { reason: 'Unpaid invoice from March' }).expect(204);
     await someone.patch(`/orgs/${target}`, { name: 'Renamed' }).expect(403);
-    await someone.get(`/orgs/${target}`).expect(200);
+    const suspended = (await someone.get(`/orgs/${target}`).expect(200)).body;
+    expect(suspended).toMatchObject({ suspended: true, suspensionReason: 'Unpaid invoice from March' });
+    expect((await founder.get(`/admin/orgs/${target}`).expect(200)).body).toMatchObject({
+      suspended: true,
+      suspensionReason: 'Unpaid invoice from March',
+      members: [expect.objectContaining({ email: 'someone@example.com', role: 'owner' })],
+    });
     await founder.post(`/admin/orgs/${target}/unsuspend`).expect(204);
+    expect((await someone.get(`/orgs/${target}`).expect(200)).body.suspensionReason).toBeNull();
     await someone.patch(`/orgs/${target}`, { name: 'Renamed' }).expect(200);
   });
 

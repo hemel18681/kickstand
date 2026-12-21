@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import type { BillingEvent, BillingProvider, SubscriptionState } from './billing.provider';
+import type { BillingEvent, BillingProvider, Invoice, PaymentMethod, SubscriptionState } from './billing.provider';
 import type { PlanId } from './plans';
 
 type Prices = { pro?: string; business?: string };
@@ -44,6 +44,44 @@ export class StripeBillingProvider implements BillingProvider {
   async getSubscription(subscriptionId: string): Promise<SubscriptionState> {
     const sub = await this.stripe.subscriptions.retrieve(subscriptionId);
     return this.toState(sub);
+  }
+
+  async changePlan(subscriptionId: string, plan: Exclude<PlanId, 'free'>): Promise<SubscriptionState> {
+    const price = this.prices[plan];
+    if (!price) throw new Error(`No Stripe price configured for ${plan}`);
+    const sub = await this.stripe.subscriptions.retrieve(subscriptionId);
+    const item = sub.items.data[0];
+    const updated = await this.stripe.subscriptions.update(subscriptionId, {
+      items: [{ id: item.id, price }],
+      proration_behavior: 'always_invoice',
+      cancel_at_period_end: false,
+    });
+    return this.toState(updated);
+  }
+
+  async setCancelAtPeriodEnd(subscriptionId: string, cancel: boolean): Promise<SubscriptionState> {
+    const updated = await this.stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: cancel });
+    return this.toState(updated);
+  }
+
+  async listInvoices(customerId: string): Promise<Invoice[]> {
+    const list = await this.stripe.invoices.list({ customer: customerId, limit: 24 });
+    return list.data.map((inv: Stripe.Invoice) => ({
+      id: inv.id ?? '',
+      number: inv.number ?? null,
+      description: inv.lines?.data?.[0]?.description ?? 'Subscription',
+      amount: inv.total,
+      currency: inv.currency,
+      status: inv.status ?? 'draft',
+      createdAt: new Date(inv.created * 1000),
+      url: inv.hosted_invoice_url ?? null,
+    }));
+  }
+
+  async paymentMethod(customerId: string): Promise<PaymentMethod | null> {
+    const list = await this.stripe.paymentMethods.list({ customer: customerId, type: 'card', limit: 1 });
+    const card = list.data[0]?.card;
+    return card ? { brand: card.brand, last4: card.last4, expMonth: card.exp_month, expYear: card.exp_year } : null;
   }
 
   toState(sub: Stripe.Subscription): SubscriptionState {

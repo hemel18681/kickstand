@@ -99,6 +99,25 @@ export class InvitationsService {
     await this.audit.record({ orgId: org.id, actorUserId: actor.id, action: 'invitation.revoked', target: row.email, ip });
   }
 
+  /**
+   * Gives a pending invitation a fresh link that works for another 7 days, and emails it
+   * when asked. The old link stops working. Used by "Resend" and "Copy link".
+   */
+  async resend(org: OrgContext, actor: SessionUser, invitationId: string, sendEmail: boolean, ip?: string) {
+    const token = randomToken();
+    const [row] = await this.db.query<{ email: string; role: Role; expires_at: Date }>(
+      `update invitations set token_hash = $3, expires_at = now() + interval '${INVITE_DAYS} days'
+        where id = $1 and org_id = $2 and accepted_at is null and revoked_at is null
+        returning email, role, expires_at`,
+      [invitationId, org.id, sha256(token)],
+    );
+    if (!row) throw new NotFoundException('Invitation not found');
+    const url = `${this.config.appUrl}/invite/${token}`;
+    if (sendEmail) await this.mail.send(row.email, invitation(org.name, actor.name, row.role, url), { sentBy: actor.id });
+    await this.audit.record({ orgId: org.id, actorUserId: actor.id, action: 'invitation.resent', target: row.email, metadata: { emailed: sendEmail }, ip });
+    return { id: invitationId, email: row.email, expiresAt: row.expires_at, url };
+  }
+
   /** What the invite page shows before the person signs in. */
   async preview(token: string) {
     const row = await this.find(this.db, token);

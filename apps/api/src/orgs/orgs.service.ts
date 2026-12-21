@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { AuditService, auditWindowStart } from '../audit/audit.service';
 import { BillingService } from '../billing/billing.service';
@@ -15,6 +15,9 @@ export function slugify(name: string): string {
     .slice(0, 40);
   return `${base || 'workspace'}-${randomBytes(3).toString('hex')}`;
 }
+
+type SetupFlags = { hidden?: boolean; planReviewed?: boolean; activityViewed?: boolean };
+export type SetupStep = 'planReviewed' | 'activityViewed' | 'hidden' | 'shown';
 
 @Injectable()
 export class OrgsService {
@@ -40,16 +43,60 @@ export class OrgsService {
 
   /** Workspaces the user belongs to, for the switcher. */
   async listForUser(userId: string) {
-    const rows = await this.db.query<{ id: string; name: string; slug: string; plan: string; role: Role; suspended_at: Date | null }>(
-      `select o.id, o.name, o.slug, o.plan, m.role, o.suspended_at
+    const rows = await this.db.query<{
+      id: string;
+      name: string;
+      slug: string;
+      plan: string;
+      role: Role;
+      suspended_at: Date | null;
+      suspension_reason: string | null;
+    }>(
+      `select o.id, o.name, o.slug, o.plan, m.role, o.suspended_at, o.suspension_reason
          from memberships m join organizations o on o.id = m.org_id
         where m.user_id = $1 order by m.created_at`,
       [userId],
     );
-    return rows.map((r) => ({ id: r.id, name: r.name, slug: r.slug, plan: r.plan, role: r.role, suspended: r.suspended_at !== null }));
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      plan: r.plan,
+      role: r.role,
+      suspended: r.suspended_at !== null,
+      suspensionReason: r.suspended_at ? r.suspension_reason : null,
+    }));
   }
 
-  async overview(org: OrgContext) {
+  /** The getting-started checklist on the overview, worked out from what has happened in the workspace. */
+  async setup(org: OrgContext, user: SessionUser) {
+    const [row] = await this.db.query<{ setup: SetupFlags; name: string; renamed: boolean; invited: boolean }>(
+      `select o.setup, o.name,
+              exists (select 1 from audit_logs a where a.org_id = o.id and a.action = 'org.renamed') as renamed,
+              exists (select 1 from invitations i where i.org_id = o.id)
+                or (select count(*) from memberships m where m.org_id = o.id) > 1 as invited
+         from organizations o where o.id = $1`,
+      [org.id],
+    );
+    const flags = row.setup ?? {};
+    const steps = {
+      emailConfirmed: user.emailVerified,
+      named: row.renamed || !/'s workspace$/i.test(row.name),
+      invited: row.invited,
+      planPicked: org.plan !== 'free' || !!flags.planReviewed,
+      activityViewed: !!flags.activityViewed,
+    };
+    const done = Object.values(steps).filter(Boolean).length;
+    const total = Object.keys(steps).length;
+    return { steps, done, total, hidden: !!flags.hidden || done === total };
+  }
+
+  async markSetup(org: OrgContext, step: SetupStep) {
+    const patch: SetupFlags = step === 'shown' ? { hidden: false } : { [step]: true };
+    await this.db.query(`update organizations set setup = coalesce(setup, '{}'::jsonb) || $2::jsonb where id = $1`, [org.id, JSON.stringify(patch)]);
+  }
+
+  async overview(org: OrgContext, user?: SessionUser) {
     const [counts] = await this.db.query<{ members: number; pending: number }>(
       `select (select count(*) from memberships where org_id = $1) as members,
               (select count(*) from invitations where org_id = $1 and accepted_at is null
@@ -59,6 +106,8 @@ export class OrgsService {
     const billing = await this.billing.summary(org.id);
     return {
       ...org,
+      suspensionReason: org.suspended ? await this.suspensionReason(org.id) : null,
+      setup: user && org.role !== 'member' ? await this.setup(org, user) : null,
       members: Number(counts.members),
       pendingInvitations: Number(counts.pending),
       billing,
@@ -119,6 +168,49 @@ export class OrgsService {
         tx,
       );
     });
+  }
+
+  /** The owner hands the workspace to another member and becomes an admin. */
+  async transferOwnership(org: OrgContext, actor: SessionUser, userId: string, ip?: string) {
+    if (userId === actor.id) throw new BadRequestException('Choose someone else to make the owner.');
+    await this.db.transaction(async (tx) => {
+      await this.lockMember(tx, org.id, actor.id);
+      const target = await this.lockMember(tx, org.id, userId);
+      await tx.query(`update memberships set role = 'owner' where org_id = $1 and user_id = $2`, [org.id, userId]);
+      await tx.query(`update memberships set role = 'admin' where org_id = $1 and user_id = $2`, [org.id, actor.id]);
+      await this.audit.record(
+        { orgId: org.id, actorUserId: actor.id, action: 'org.ownership_transferred', target: target.email, metadata: { from: target.role }, ip },
+        tx,
+      );
+    });
+  }
+
+  /**
+   * Deletes the workspace for good: members, invitations, keys, webhooks and the activity log
+   * go with it. The plan is cancelled first. The name must be typed to confirm.
+   */
+  async deleteWorkspace(org: OrgContext, confirmName: string) {
+    if (confirmName.trim() !== org.name.trim()) {
+      throw new BadRequestException({ message: 'Some fields need attention', fields: { confirmName: `Type ${org.name} exactly to confirm` } });
+    }
+    await this.billing.endForDeletion(org.id);
+    await this.db.query('delete from organizations where id = $1', [org.id]);
+  }
+
+  /** Workspaces this person owns alone while others are still in them: these block deleting the account. */
+  async soleOwnerships(userId: string) {
+    return this.db.query<{ id: string; name: string; members: number }>(
+      `select o.id, o.name, (select count(*) from memberships x where x.org_id = o.id) as members
+         from memberships m join organizations o on o.id = m.org_id
+        where m.user_id = $1 and m.role = 'owner'
+          and not exists (select 1 from memberships y where y.org_id = o.id and y.role = 'owner' and y.user_id <> $1)`,
+      [userId],
+    );
+  }
+
+  private async suspensionReason(orgId: string) {
+    const [row] = await this.db.query<{ suspension_reason: string | null }>('select suspension_reason from organizations where id = $1', [orgId]);
+    return row?.suspension_reason ?? null;
   }
 
   private async lockMember(tx: Queryable, orgId: string, userId: string) {

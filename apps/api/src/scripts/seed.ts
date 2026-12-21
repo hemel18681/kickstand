@@ -14,35 +14,38 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadConfig } from '../config';
 import { hashPassword, sha256 } from '../common/crypto';
-import { createDb, Queryable } from '../db/db';
+import { createDb, Db, Queryable } from '../db/db';
 import { migrate } from '../db/migrate';
+import { DEMO_PASSWORD, DEMO_PEOPLE } from '../demo';
 
-export const DEMO_PASSWORD = 'kickstand-demo-1';
+export { DEMO_PASSWORD };
 
-const people = [
-  { key: 'maya', name: 'Maya Chen', email: 'maya@northwind.example', admin: false },
-  { key: 'tom', name: 'Tomás Ortega', email: 'tomas@northwind.example', admin: false },
-  { key: 'priya', name: 'Priya Natarajan', email: 'priya@northwind.example', admin: false },
-  { key: 'sam', name: 'Sam Okafor', email: 'sam@northwind.example', admin: false },
-  { key: 'lena', name: 'Lena Fischer', email: 'lena@brightside.example', admin: false },
-  { key: 'founder', name: 'Demo Founder', email: 'founder@kickstand.dev', admin: true },
-] as const;
+const people = DEMO_PEOPLE;
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000);
 
-async function main() {
-  // Same as the API: local runs read the repository's .env.
+/** Opens the database the API would use (reading the repository's .env for local runs) and migrates it. */
+export async function openDb() {
   const envFile = resolve(__dirname, '../../../../.env');
   if (process.env.NODE_ENV !== 'production' && existsSync(envFile)) process.loadEnvFile(envFile);
   const config = loadConfig();
   const db = createDb(config.databaseUrl, config.pgliteDir);
   await migrate(db);
+  return db;
+}
+
+async function main() {
+  const db = await openDb();
+  const added = await seedDemo(db);
+  console.log(added ? `Demo data added. Sign in as maya@northwind.example (owner) with password "${DEMO_PASSWORD}".` : 'Demo data is already there. Nothing to do.');
+  if (added) console.log('Others: tomas@ (admin), priya@ and sam@ (members), lena@brightside.example, founder@kickstand.dev (platform admin).');
+  await db.close();
+}
+
+/** Adds the demo people and workspaces. Returns false when they are already there. */
+export async function seedDemo(db: Db): Promise<boolean> {
   const [exists] = await db.query(`select 1 from organizations where slug = 'northwind-studio'`);
-  if (exists) {
-    console.log('Demo data is already there. Nothing to do.');
-    await db.close();
-    return;
-  }
+  if (exists) return false;
 
   const hash = await hashPassword(DEMO_PASSWORD);
   await db.transaction(async (tx) => {
@@ -66,6 +69,21 @@ async function main() {
     };
     const northwind = await org('Northwind Studio', 'northwind-studio', 'pro', { customer: 'cus_demo_northwind', sub: 'sub_demo_northwind', status: 'active' });
     const brightside = await org('Brightside Labs', 'brightside-labs', 'free');
+    // Northwind is past its getting-started list; Brightside still shows it.
+    await tx.query(`update organizations set setup = '{"hidden": true}' where id = $1`, [northwind]);
+
+    // The offline billing provider's copy of Northwind's subscription, so "Change plan" and
+    // "Cancel" work on it. With real Stripe these rows are simply never read.
+    await tx.query(
+      `insert into fake_subscriptions (id, customer_id, org_id, plan, status, current_period_end, created_at)
+       values ('sub_demo_northwind', 'cus_demo_northwind', $1, 'pro', 'active', $2, $3)`,
+      [northwind, daysAgo(-18), daysAgo(25)],
+    );
+    await tx.query(
+      `insert into fake_invoices (id, customer_id, number, description, amount_cents, status, created_at)
+       values ($1, 'cus_demo_northwind', $2, 'Pro plan, 30 days', 1900, 'paid', $3)`,
+      ['in_demo_northwind_1', 'DEMO-WIND-0001', daysAgo(25)],
+    );
 
     const member = (orgId: string, userId: string, role: string, when: number) =>
       tx.query('insert into memberships (org_id, user_id, role, created_at) values ($1, $2, $3, $4)', [orgId, userId, role, daysAgo(when)]);
@@ -106,12 +124,12 @@ async function main() {
     await log(tx, brightside, ids.maya, 'member.joined', 'maya@northwind.example', 9, { role: 'member' });
   });
 
-  console.log(`Demo data added. Sign in as maya@northwind.example (owner) with password "${DEMO_PASSWORD}".`);
-  console.log('Others: tomas@ (admin), priya@ and sam@ (members), lena@brightside.example, founder@kickstand.dev (platform admin).');
-  await db.close();
+  return true;
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

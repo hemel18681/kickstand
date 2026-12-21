@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { initials, seatPercent } from '@/lib/format';
 import { Mark } from './mark';
@@ -28,9 +28,22 @@ export function Meter({ used, limit, label }: { used: number; limit: number; lab
   );
 }
 
-export function Avatar({ name, accent = false }: { name: string; accent?: boolean }) {
+/** A photo when the person has one, their initials otherwise. Entries with no person show the Kickstand mark. */
+export function Avatar({ name, src, accent = false, system = false, size }: { name: string; src?: string | null; accent?: boolean; system?: boolean; size?: number }) {
+  const style = size ? { width: size, height: size, fontSize: Math.round(size * 0.38) } : undefined;
+  if (system) {
+    return (
+      <span className="avatar avatar-system" aria-hidden="true" style={style}>
+        <Mark size={size ? Math.round(size * 0.6) : 18} />
+      </span>
+    );
+  }
+  if (src && /^data:image\/(png|jpeg|webp);base64,/.test(src)) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="avatar avatar-img" src={src} alt="" aria-hidden="true" style={style} />;
+  }
   return (
-    <span className={accent ? 'avatar avatar-acc' : 'avatar'} aria-hidden="true">
+    <span className={accent ? 'avatar avatar-acc' : 'avatar'} aria-hidden="true" style={style}>
       {initials(name)}
     </span>
   );
@@ -48,6 +61,112 @@ export function ErrorNote({ error }: { error: unknown }) {
 
 export function fieldError(error: unknown, field: string): string | undefined {
   return error instanceof ApiError ? error.fields[field] : undefined;
+}
+
+/** The error to show above a form: field errors show under their own field instead. */
+export function formError(error: unknown): unknown {
+  return error instanceof ApiError && Object.keys(error.fields).length > 0 ? undefined : error;
+}
+
+/** A labelled input with its hint and error tied to it for screen readers, and room kept for the error so the form doesn't jump. */
+export function Field({
+  label,
+  id,
+  hint,
+  error,
+  children,
+  className,
+}: {
+  label: ReactNode;
+  id: string;
+  hint?: ReactNode;
+  error?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`field ${className ?? ''}`}>
+      <label htmlFor={id}>{label}</label>
+      {children}
+      {error ? (
+        <span id={`${id}-error`} className="error" role="alert">
+          {error}
+        </span>
+      ) : (
+        hint && (
+          <span id={`${id}-hint`} className="hint">
+            {hint}
+          </span>
+        )
+      )}
+    </div>
+  );
+}
+
+/** aria props for an input inside <Field>. */
+export function fieldAria(id: string, error?: string, hasHint = false) {
+  return {
+    id,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': error ? `${id}-error` : hasHint ? `${id}-hint` : undefined,
+  } as const;
+}
+
+/** A password input with a Show/Hide button. */
+export function PasswordInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="password-wrap">
+      <input {...props} type={shown ? 'text' : 'password'} />
+      <button type="button" className="password-toggle" onClick={() => setShown((s) => !s)} aria-pressed={shown} aria-label={shown ? 'Hide password' : 'Show password'}>
+        {shown ? 'Hide' : 'Show'}
+      </button>
+    </span>
+  );
+}
+
+/** "Saved" next to a button for a few seconds after a change goes through. */
+export function Saved({ show, label = 'Saved' }: { show: boolean; label?: string }) {
+  return show ? (
+    <span className="saved" role="status">
+      {label}
+    </span>
+  ) : null;
+}
+
+/** Copies text and says so on the button for two seconds. */
+export function CopyButton({ text, label = 'Copy', className = 'btn btn-sm' }: { text: string; label?: string; className?: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 2000);
+        } catch {
+          window.prompt('Copy this:', text);
+        }
+      }}
+    >
+      {copied ? 'Copied' : label}
+    </button>
+  );
+}
+
+/** A row of tabs. Pages keep the chosen tab in the address (?tab=) so a reload or a shared link opens the same one. */
+export function Tabs<T extends string>({ value, onChange, tabs, label }: { value: T; onChange: (v: T) => void; tabs: { id: T; label: string }[]; label: string }) {
+  return (
+    <div className="tabs" role="tablist" aria-label={label}>
+      {tabs.map((t) => (
+        <button key={t.id} type="button" role="tab" aria-selected={value === t.id} className="tab" onClick={() => onChange(t.id)}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** A small spinning ring. It stops spinning for people who ask for less motion. */

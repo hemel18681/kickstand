@@ -111,4 +111,112 @@ export const migrations: { id: string; sql: string }[] = [
       create index outbox_emails_time_idx on outbox_emails (created_at desc);
     `,
   },
+  {
+    id: '002_v2_features',
+    sql: `
+      -- Workspaces: why one was suspended, and the getting-started checklist.
+      alter table organizations add column suspension_reason text;
+      alter table organizations add column setup jsonb not null default '{}';
+      -- Workspaces that already exist count as set up.
+      update organizations set setup = '{"hidden": true}';
+
+      -- People: a small profile photo (a data URL the browser has already shrunk) and two-step sign-in.
+      alter table users add column avatar_url text;
+      alter table users add column totp_secret text;
+      alter table users add column totp_enabled_at timestamptz;
+
+      create table recovery_codes (
+        id uuid primary key default gen_random_uuid(),
+        user_id uuid not null references users(id) on delete cascade,
+        code_hash text not null,
+        used_at timestamptz,
+        created_at timestamptz not null default now()
+      );
+      create index recovery_codes_user_idx on recovery_codes (user_id);
+
+      -- The short-lived ticket between "password was right" and "code was right".
+      create table login_challenges (
+        id uuid primary key default gen_random_uuid(),
+        user_id uuid not null references users(id) on delete cascade,
+        ticket_hash text not null unique,
+        attempts int not null default 0,
+        expires_at timestamptz not null,
+        created_at timestamptz not null default now()
+      );
+
+      -- The offline billing provider keeps its state here, so it survives restarts and the seed can register a plan.
+      create table fake_checkout_sessions (
+        id text primary key,
+        org_id uuid not null,
+        plan text not null,
+        customer_id text not null,
+        used_at timestamptz,
+        created_at timestamptz not null default now()
+      );
+      create table fake_subscriptions (
+        id text primary key,
+        customer_id text not null,
+        org_id uuid,
+        plan text not null,
+        status text not null,
+        current_period_end timestamptz,
+        cancel_at_period_end boolean not null default false,
+        created_at timestamptz not null default now()
+      );
+      create table fake_invoices (
+        id text primary key,
+        customer_id text not null,
+        number text not null,
+        description text not null,
+        amount_cents int not null,
+        status text not null,
+        created_at timestamptz not null default now()
+      );
+
+      -- Developer access: API keys (only a hash is kept) and outgoing webhooks.
+      create table api_keys (
+        id uuid primary key default gen_random_uuid(),
+        org_id uuid not null references organizations(id) on delete cascade,
+        name text not null,
+        prefix text not null,
+        last_four text not null,
+        key_hash text not null unique,
+        created_by uuid references users(id) on delete set null,
+        last_used_at timestamptz,
+        revoked_at timestamptz,
+        created_at timestamptz not null default now()
+      );
+      create index api_keys_org_idx on api_keys (org_id);
+
+      create table webhooks (
+        id uuid primary key default gen_random_uuid(),
+        org_id uuid not null references organizations(id) on delete cascade,
+        url text not null,
+        secret text not null,
+        events jsonb not null default '[]',
+        created_by uuid references users(id) on delete set null,
+        created_at timestamptz not null default now()
+      );
+      create index webhooks_org_idx on webhooks (org_id);
+
+      create table webhook_deliveries (
+        id uuid primary key default gen_random_uuid(),
+        webhook_id uuid not null references webhooks(id) on delete cascade,
+        event text not null,
+        status_code int,
+        ok boolean not null,
+        error text,
+        duration_ms int not null default 0,
+        created_at timestamptz not null default now()
+      );
+      create index webhook_deliveries_hook_idx on webhook_deliveries (webhook_id, created_at desc);
+
+      create index audit_logs_org_action_idx on audit_logs (org_id, action);
+
+      -- Which log entries have been offered to webhooks. Older entries count as handled.
+      alter table audit_logs add column webhooks_sent_at timestamptz;
+      update audit_logs set webhooks_sent_at = created_at;
+      create index audit_logs_unsent_idx on audit_logs (created_at) where webhooks_sent_at is null;
+    `,
+  },
 ];

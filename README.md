@@ -22,7 +22,8 @@ Kickstand is the part of a SaaS product that every customer expects on day one a
 - Multi-tenant from the first line: every workspace route checks membership and role on the server, and outsiders get a 404.
 - Stripe Checkout and customer portal, signature-checked webhooks that are processed once and survive retries and out-of-order events.
 - Seat limits per plan, invitations, owner, admin and member roles, an audit log and a platform admin panel.
-- Cookie sessions you can revoke, CSRF protection, rate limits and config that refuses to start in production without a database.
+- Cookie sessions you can see and revoke, two-step sign-in with an authenticator app and recovery codes, CSRF protection, rate limits and config that refuses to start in production without a database.
+- A developer area: API keys for a small public API, and signed webhooks with a test button and a delivery log.
 - Runs with no accounts at all (built-in Postgres and fake billing), deploys free, and ships a Terraform draft for AWS ECS Fargate.
 
 ## Tech stack
@@ -48,17 +49,23 @@ Screenshots and a live demo link are coming soon. To see it now, follow the [qui
 | --- | --- | --- |
 | Workspace owner | `maya@northwind.example` | Password `kickstand-demo-1` |
 | Platform admin | `founder@kickstand.dev` | Password `kickstand-demo-1` |
-| Others | `tomas@`, `priya@`, `sam@northwind.example` | Same password. Run `npm run seed` first. |
+| Others | `tomas@`, `priya@`, `sam@northwind.example`, `lena@brightside.example` | Same password. Run `npm run seed` first. |
+
+On a hosted demo (`PUBLIC_DEMO=true`) the `/demo` page signs you in as any of these with one click.
 
 ## Features
 
-- **Accounts:** sign-up, sign-in, sign-out, sign out everywhere, email confirmation, password reset and change. Sessions are random tokens in an HTTP-only cookie; only their SHA-256 hash is stored.
+- **Accounts:** sign-up, sign-in, sign-out, email confirmation (with a resend link), password reset and change, a profile photo, and deleting your own account. Sessions are random tokens in an HTTP-only cookie; only their SHA-256 hash is stored. You can see each signed-in device, sign one out, or sign out everywhere.
+- **Two-step sign-in:** time-based codes from any authenticator app (RFC 6238), set up with a setup key or an `otpauth://` link, plus ten one-time recovery codes that can be downloaded and replaced.
 - **Workspaces:** one person can own or belong to several. Every workspace route checks membership first and answers 404 to outsiders, so ids can't be probed.
 - **Roles:** owner, admin and member, enforced on the server. The last owner can't be demoted or removed. Admins can't create owners or remove other admins.
-- **Invitations:** by email, with pending, expired and cancelled states. Seats count members plus pending invitations, and an invitation over the plan's limit is refused with a 402 and an upgrade link.
-- **Billing:** Free (3 seats), Pro (10 seats, $19) and Business (50 seats, $49). Upgrades through Stripe Checkout, changes and cancellation through the Stripe portal. Webhooks are signature-checked, processed once (a row lock on the event id) and read the live subscription, so retried or out-of-order events can't leave the wrong plan. Failed payments show a notice in the app.
-- **Audit log:** every change to members, roles, plans and settings, with who and when. The Free plan shows the last 30 days.
-- **Admin panel:** totals, estimated monthly revenue, every workspace with its owner and plan, people search, and suspend or restore a workspace (members keep read access).
+- **Workspace settings:** rename, hand ownership to another member, leave, or delete the workspace after typing its name.
+- **Invitations:** by email, with pending, expired and cancelled states, resend, and a copyable invite link. Seats count members plus pending invitations, and an invitation over the plan's limit is refused with a 402 and an upgrade link.
+- **Billing:** Free (3 seats), Pro (10 seats, $19) and Business (50 seats, $49). Upgrades through Stripe Checkout, changes and cancellation through the Stripe portal. Webhooks are signature-checked, processed once (a row lock on the event id) and read the live subscription, so retried or out-of-order events can't leave the wrong plan. Failed payments show a notice in the app. Before any plan change the app shows what you pay now and next, and whether your team fits; downgrading to Free keeps the paid plan until the period ends and can be undone. Past invoices are listed on the billing page.
+- **Audit log:** every change to members, roles, plans, keys, webhooks and settings, with who and when. Filter by kind of change or by person, search, and download the result as CSV. The Free plan shows the last 30 days.
+- **Developers:** API keys (shown once, stored as a hash, with last-used time) for a read-only public API (`GET /api/v1/workspace`, `GET /api/v1/members` with `Authorization: Bearer <key>`), and webhooks for member, invitation, billing and workspace events. Each delivery is signed with `Kickstand-Signature: t=<seconds>,v1=<HMAC-SHA256 of "t.body">`, and the last ten deliveries are kept with their status.
+- **Admin panel:** totals, estimated monthly revenue, paged and searchable lists of workspaces and people, a detail page for each, and suspend (with a required reason, shown to the workspace) or restore a workspace (members keep read access).
+- **Public pages:** landing page with pricing and FAQ, privacy and terms templates, a share image for links, and a one-click demo page for hosted demos.
 - **Request safety:** CSRF protection (JSON only, allowed origins only), rate limits with a tighter limit on sign-in and reset, 100 KB body limit, security headers on the web app, and config that refuses to start in production without a database.
 - **Desktop and phone:** one layout from 1440 px down to 360 px. Under 900 px the side menu becomes a top bar with a Menu button that opens a drawer (closes on a link, Escape or a tap outside; focus moves in and back). Under 640 px the team and admin tables turn into one card per row, and buttons and search go full width. Breakpoints are listed at the top of the media queries in `apps/web/app/globals.css`.
 - **Brand and states:** a logo and favicon (`apps/web/app/icon.svg`) from the same mark, a page loader with the mark while the app opens, inline loaders and busy buttons, an empty state on every list that can be empty, a 404 page, an error page with a Try again button, and a title on every browser tab (`apps/web/lib/titles.ts`, tested against the menu).
@@ -132,8 +139,10 @@ All settings are environment variables, checked at start-up; a typo stops the AP
 | `MAIL_TRANSPORT` | `log` (default), `smtp` with `SMTP_URL`, or `none`. |
 | `TRUST_PROXY` | How many proxies sit in front of the API: 1 in production, 2 for Vercel to Render. |
 | `DEMO_INBOX` | Public demo only: shows signed-in people the emails sent to them. |
+| `PUBLIC_DEMO` | Public demo only: turns on the one-click `/demo` sign-in and allows `npm run reset-demo`. The web app reads it from the API, so there is nothing to set at build time. |
 | `API_ORIGIN` | Web app, at build time: where `/api/*` is forwarded. |
-| `NEXT_PUBLIC_DEMO_MODE` | Web app, at build time: shows the sample logins and the demo inbox link. |
+| `NEXT_PUBLIC_SITE_URL` | Web app, at build time: the public address, used for share images and links. |
+| `NEXT_PUBLIC_REPO_URL` | Web app, optional: adds a "Source code" link to the site footer. |
 
 ## Tests
 
@@ -144,18 +153,18 @@ npm run typecheck
 npm run build
 ```
 
-The API suite (32 tests) drives the real HTTP app end to end: the full owner, admin and member story; workspace isolation on every route; the demo inbox's scope; CSRF, cookie flags, rate limits and body limits; Stripe webhooks with real signatures, duplicates, out-of-order events, failed payments and cancellation; and config validation. Each test file gets its own fresh database. CI runs it on PGlite and on Postgres 16, builds both Docker images and validates the Terraform.
+The API suite (53 tests) drives the real HTTP app end to end: the full owner, admin and member story; workspace isolation on every route; the demo inbox's scope; CSRF, cookie flags, rate limits and body limits; Stripe webhooks with real signatures, duplicates, out-of-order events, failed payments and cancellation; and config validation; plus two-step sign-in, sessions, profile and account deletion, workspace hand-over and deletion, plan previews, audit filters and CSV, API keys and the public API, webhook signatures, admin paging and suspension reasons, and the demo reset. Each test file gets its own fresh database. CI runs it on PGlite and on Postgres 16, builds both Docker images and validates the Terraform.
 
 ## Deploy at zero cost
 
 | Part | Free option | Settings |
 | --- | --- | --- |
-| Web app | Vercel Hobby | Root directory `apps/web`. `API_ORIGIN=https://<your-api>.onrender.com`, `NEXT_PUBLIC_DEMO_MODE=true`. |
-| API | Render free web service | Docker, `apps/api/Dockerfile`, build context the repository root. `NODE_ENV=production`, `APP_URL=https://<your-app>.vercel.app`, `TRUST_PROXY=2`, `DEMO_INBOX=true`, `ADMIN_EMAILS`. |
+| Web app | Vercel Hobby | Root directory `apps/web`. `API_ORIGIN=https://<your-api>.onrender.com`, `NEXT_PUBLIC_SITE_URL=https://<your-app>.vercel.app`. |
+| API | Render free web service | Docker, `apps/api/Dockerfile`, build context the repository root. `NODE_ENV=production`, `APP_URL=https://<your-app>.vercel.app`, `TRUST_PROXY=2`, `DEMO_INBOX=true`, `PUBLIC_DEMO=true`, `ADMIN_EMAILS`. |
 | Database | Neon free Postgres | `DATABASE_URL` from Neon, with `?sslmode=require`. |
 | Billing | Stripe test mode | Webhook endpoint `https://<your-api>.onrender.com/api/billing/webhook`. |
 
-Render's free services sleep after about 15 minutes without traffic, so the first request after a pause takes a little while. Run the seed once against Neon from your machine: `DATABASE_URL=... npm run seed`.
+Render's free services sleep after about 15 minutes without traffic, so the first request after a pause takes a little while. Run the seed once against Neon from your machine: `DATABASE_URL=... npm run seed`. To wipe a public demo back to its starting data (for example from a daily scheduled job): `PUBLIC_DEMO=true DATABASE_URL=... npm run reset-demo`. It refuses to run without `PUBLIC_DEMO=true`.
 
 For AWS, `infra/terraform` is a reviewed draft (ECR, ECS Fargate behind an ALB with `/api/*` routed to the API, RDS Postgres with a managed password, Secrets Manager, SQS with a dead-letter queue). It passes `terraform validate`; it has not been applied, and applying it costs money. See `infra/terraform/README.md`.
 
@@ -181,7 +190,9 @@ Not yet checked:
 - Sending real email over SMTP.
 - Applying the Terraform, and the LocalStack profile.
 
-Not built: social sign-in, two-factor sign-in, deleting a workspace or an account, usage-based billing, and the email queue worker that the Terraform's SQS queue is for.
+Version 2 (two-step sign-in, sessions, profile, account and workspace deletion, the developer area, plan previews, audit filters and the admin detail pages) passes the 53 API tests on PGlite and on Postgres 16, the 21 web tests, the type checks and the production build. It hasn't been clicked through in a browser yet.
+
+Not built: social sign-in, a QR code for two-step setup (the setup key and link work with every authenticator app), usage-based billing, and the email queue worker that the Terraform's SQS queue is for.
 
 ## License
 

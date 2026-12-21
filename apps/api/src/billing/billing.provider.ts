@@ -16,6 +16,32 @@ export interface BillingProvider {
   parseWebhook(rawBody: Buffer, signature: string | undefined): BillingEvent;
   /** Reads a subscription's current state, so webhooks that arrive out of order can't roll a plan back. */
   getSubscription(subscriptionId: string): Promise<SubscriptionState>;
+  /** Moves a subscription to another paid plan, charging or crediting the difference. */
+  changePlan(subscriptionId: string, plan: Exclude<PlanId, 'free'>): Promise<SubscriptionState>;
+  /** true: the plan ends when the paid period does. false: it renews again (Resume). */
+  setCancelAtPeriodEnd(subscriptionId: string, cancel: boolean): Promise<SubscriptionState>;
+  listInvoices(customerId: string): Promise<Invoice[]>;
+  paymentMethod(customerId: string): Promise<PaymentMethod | null>;
+}
+
+export interface Invoice {
+  id: string;
+  number: string | null;
+  description: string;
+  /** In cents. */
+  amount: number;
+  currency: string;
+  status: string;
+  createdAt: Date;
+  /** A page where the invoice can be viewed or downloaded, when the provider has one. */
+  url: string | null;
+}
+
+export interface PaymentMethod {
+  brand: string;
+  last4: string;
+  expMonth: number;
+  expYear: number;
 }
 
 export interface BillingEvent {
