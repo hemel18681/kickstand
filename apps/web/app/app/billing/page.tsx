@@ -113,12 +113,15 @@ function Billing() {
     if (!ok || !preview) return;
     const p = preview;
     if (!p.fits) {
+      // Said in a dialog, right where they clicked, instead of a notice at the top of a long page.
       const extra = p.seats.used - p.seats.limit;
-      action.setError(
-        new Error(
-          `${planName(to)} has ${plural(p.seats.limit, 'seat')} and ${p.seats.used} are in use. Remove ${plural(extra, 'person or invitation', 'people or invitations')} on the Team page first.`,
-        ),
-      );
+      const toTeam = await confirm({
+        title: `Your team doesn't fit ${planName(to)} yet`,
+        body: `${planName(to)} has ${plural(p.seats.limit, 'seat')} and ${p.seats.used} are in use, pending invitations included. Remove ${plural(extra, 'person or invitation', 'people or invitations')} on the Team page first.`,
+        confirmLabel: 'Go to Team',
+        cancelLabel: 'Close',
+      });
+      if (toTeam) router.push('/app/team');
       return;
     }
     if (p.needsCheckout) {
@@ -235,55 +238,6 @@ function Billing() {
                   <Meter used={data.seats.used} limit={data.seats.limit} label="Seats used" />
                 </div>
               </section>
-
-              <div className="tiers">
-                {PRICING.map((p) => {
-                  const current = p.id === data.plan.id;
-                  const cls = ['tier', current ? 'featured' : '', picked === p.id ? 'picked' : ''].join(' ').trim();
-                  const up = p.priceMonthly > data.plan.priceMonthly;
-                  return (
-                    <div key={p.id} className={cls}>
-                      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                        <h3>{p.name}</h3>
-                        {current && <span className="chip chip-acc">Your plan</span>}
-                      </div>
-                      <div>
-                        <span className="price" style={{ fontSize: 36 }}>
-                          {money(p.priceMonthly)}
-                        </span>
-                        <span className="muted"> / month</span>
-                      </div>
-                      <ul className="checks">
-                        <li>Up to {p.seats} seats</li>
-                        {p.features.map((f) => (
-                          <li key={f}>{f}</li>
-                        ))}
-                      </ul>
-                      {isOwner && !current && p.id !== 'free' && (
-                        <>
-                          <button
-                            className={up ? 'btn btn-primary btn-block' : 'btn btn-block'}
-                            disabled={action.busy || (verifyFirst && !data.hasSubscription)}
-                            onClick={() => choose(p.id)}
-                          >
-                            {data.hasSubscription ? `Switch to ${p.name}` : `Upgrade to ${p.name}`}
-                          </button>
-                          {verifyFirst && !data.hasSubscription && <p className="why-disabled">Confirm your email address before you pay.</p>}
-                        </>
-                      )}
-                      {isOwner && !current && p.id === 'free' && data.hasSubscription && !ending && (
-                        <button className="btn btn-block" disabled={action.busy} onClick={() => choose('free')}>
-                          Downgrade to Free
-                        </button>
-                      )}
-                      {isOwner && !current && p.id === 'free' && ending && <p className="small muted">Moves here on {formatDate(data.currentPeriodEnd!)}.</p>}
-                    </div>
-                  );
-                })}
-              </div>
-              {data.provider === 'fake' && (
-                <p className="small muted">This server runs in offline demo mode, so checkout is simulated and no money moves. Set BILLING_PROVIDER=stripe for Stripe test mode.</p>
-              )}
             </div>
 
             <aside className="side">
@@ -318,6 +272,55 @@ function Billing() {
               )}
             </aside>
           </div>
+
+          <div className="tiers">
+            {PRICING.map((p) => {
+              const current = p.id === data.plan.id;
+              const cls = ['tier', current ? 'featured' : '', picked === p.id ? 'picked' : ''].join(' ').trim();
+              const up = p.priceMonthly > data.plan.priceMonthly;
+              return (
+                <div key={p.id} className={cls}>
+                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h3>{p.name}</h3>
+                    {current && <span className="chip chip-acc">Your plan</span>}
+                  </div>
+                  <div>
+                    <span className="price" style={{ fontSize: 36 }}>
+                      {money(p.priceMonthly)}
+                    </span>
+                    <span className="muted"> / month</span>
+                  </div>
+                  <ul className="checks">
+                    <li>Up to {p.seats} seats</li>
+                    {p.features.map((f) => (
+                      <li key={f}>{f}</li>
+                    ))}
+                  </ul>
+                  {isOwner && !current && p.id !== 'free' && (
+                    <>
+                      <button
+                        className={up ? 'btn btn-primary btn-block' : 'btn btn-block'}
+                        disabled={action.busy || (verifyFirst && !data.hasSubscription)}
+                        onClick={() => choose(p.id)}
+                      >
+                        {data.hasSubscription ? `Switch to ${p.name}` : `Upgrade to ${p.name}`}
+                      </button>
+                      {verifyFirst && !data.hasSubscription && <p className="why-disabled">Confirm your email address before you pay.</p>}
+                    </>
+                  )}
+                  {isOwner && !current && p.id === 'free' && data.hasSubscription && !ending && (
+                    <button className="btn btn-block" disabled={action.busy} onClick={() => choose('free')}>
+                      Downgrade to Free
+                    </button>
+                  )}
+                  {isOwner && !current && p.id === 'free' && ending && <p className="small muted">Moves here on {formatDate(data.currentPeriodEnd!)}.</p>}
+                </div>
+              );
+            })}
+          </div>
+          {data.provider === 'fake' && (
+            <p className="small muted">This server runs in offline demo mode, so checkout is simulated and no money moves. Set BILLING_PROVIDER=stripe for Stripe test mode.</p>
+          )}
 
           {canSeeInvoices && (
             <section className="card card-flush">

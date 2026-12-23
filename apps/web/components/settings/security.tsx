@@ -6,7 +6,7 @@ import { useFeedback } from '@/components/feedback';
 import { useSession } from '@/components/session';
 import { CopyButton, ErrorNote, Field, fieldAria, fieldError, formError, Loading, PasswordInput, Saved, useAction, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
-import { deviceLabel, plural, timeAgo } from '@/lib/format';
+import { deviceLabel, plural, timeAgo, placeLabel } from '@/lib/format';
 import type { SignInSession } from '@/lib/types';
 
 /** "JBSW Y3DP EHPK 3PXP": easier to read out and type than one long string. */
@@ -140,15 +140,13 @@ function TwoFactor() {
                 <code aria-label="Setup key">{groupKey(setup.secret)}</code>
                 <CopyButton text={setup.secret} label="Copy key" />
               </div>
-              <a className="small" href={setup.otpauthUrl}>
+              <a className="small" href={setup.otpauthUrl} style={{ display: 'inline-block', marginTop: 6 }}>
                 Open in my authenticator app
               </a>
             </li>
             <li>
               <b>Type the 6-digit code the app shows.</b>
-            </li>
-          </ol>
-          <Field label="Code from the app" id="totp-code" error={codeError}>
+              <Field label="Code from the app" id="totp-code" error={codeError} className="code-field">
             <input
               {...fieldAria('totp-code', codeError)}
               className="code-input"
@@ -159,7 +157,9 @@ function TwoFactor() {
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
             />
-          </Field>
+              </Field>
+            </li>
+          </ol>
           <div className="row" style={{ gap: 8 }}>
             <button className="btn btn-primary" disabled={action.busy || code.length !== 6}>
               {action.busy ? 'Checking…' : 'Turn on'}
@@ -272,26 +272,20 @@ function Sessions() {
   }
 
   return (
-    <section className="card card-flush">
-      <div className="card-head">
-        <h2>Where you&apos;re signed in</h2>
-      </div>
-      <div style={{ padding: '0 20px' }}>
-        <ErrorNote error={action.error ?? list.error} />
-      </div>
+    <section className="card stack" style={{ gap: 14 }}>
+      <h2>Where you&apos;re signed in</h2>
+      <ErrorNote error={action.error ?? list.error} />
       {!list.data ? (
-        <div style={{ padding: 20 }}>
-          <Loading />
-        </div>
+        <Loading />
       ) : (
-        <ul className="list list-wrap" style={{ padding: '0 20px' }}>
+        <ul className="list list-wrap">
           {list.data.map((s) => (
             <li key={s.id}>
               <span style={{ flex: '1 1 220px' }}>
                 <b>{deviceLabel(s.userAgent)}</b>
                 {s.current && <span className="chip chip-ok" style={{ marginLeft: 8 }}>This device</span>}
                 <span className="small muted" style={{ display: 'block' }}>
-                  {s.ip ? `${s.ip}, ` : ''}last active {timeAgo(s.lastSeenAt)}
+                  {placeLabel(s.ip)}last active {timeAgo(s.lastSeenAt)}
                 </span>
               </span>
               {!s.current && (
@@ -303,7 +297,7 @@ function Sessions() {
           ))}
         </ul>
       )}
-      <div style={{ padding: 20 }}>
+      <div>
         <button className="btn btn-danger" onClick={everywhere} disabled={action.busy}>
           Sign out everywhere
         </button>

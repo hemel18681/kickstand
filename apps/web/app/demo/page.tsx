@@ -27,10 +27,12 @@ export default function DemoPage() {
   return (
     <>
       <SiteHeader />
-      <main id="main" className="section stack" style={{ gap: 24, paddingBottom: 80, maxWidth: 960 }}>
+      <main id="main" className="section site-main stack" style={{ gap: 24, paddingBottom: 80, maxWidth: 960 }}>
         <div className="stack" style={{ gap: 8 }}>
           <h1>Live demo</h1>
-          <p className="lede">Pick a person to sign in as. Nothing here is real: the data is reset from time to time, no email goes out and checkout is simulated.</p>
+          {config.publicDemo && (
+            <p className="lede">Pick a person to sign in as. Nothing here is real: the data is reset from time to time, no email goes out and checkout is simulated.</p>
+          )}
         </div>
         {!loaded ? (
           <Loading />

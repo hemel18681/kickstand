@@ -39,10 +39,14 @@ export function navItems(opts: { role?: Role; inbox: InboxMode; platformAdmin: b
   return items;
 }
 
+/** The menu item a page belongs to: its own link, or the closest parent (an admin detail page belongs to Admin panel). */
+export function activeItem(pathname: string, items: NavItem[]): NavItem | undefined {
+  const exact = items.find((item) => item.href === pathname);
+  if (exact) return exact;
+  return items.filter((item) => item.href !== '/app' && pathname.startsWith(`${item.href}/`)).sort((a, b) => b.href.length - a.href.length)[0];
+}
+
 /** The current page's name for the phone top bar, from the same list the menu uses. */
 export function pageTitle(pathname: string, items: NavItem[]): string {
-  const exact = items.find((item) => item.href === pathname);
-  if (exact) return exact.label;
-  const nested = items.filter((item) => item.href !== '/app' && pathname.startsWith(`${item.href}/`)).sort((a, b) => b.href.length - a.href.length)[0];
-  return nested?.label ?? 'Kickstand';
+  return activeItem(pathname, items)?.label ?? 'Kickstand';
 }

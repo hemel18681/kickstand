@@ -7,7 +7,7 @@ export default function TermsPage() {
   return (
     <>
       <SiteHeader />
-      <main id="main" className="section prose" style={{ paddingBottom: 80 }}>
+      <main id="main" className="section site-main prose" style={{ paddingBottom: 80 }}>
         <h1>Terms</h1>
         <p className="muted">A plain-language template that ships with Kickstand. If you run this app for customers, replace it with your own terms.</p>
         <h2>Your account</h2>

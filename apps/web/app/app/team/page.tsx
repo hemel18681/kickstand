@@ -301,7 +301,7 @@ export default function TeamPage() {
                               </span>
                             )}
                           </td>
-                          <td className="small muted" data-label="Joined">
+                          <td className="small muted nowrap" data-label="Joined">
                             {formatDate(m.joinedAt)}
                           </td>
                           <td className="cell-actions">

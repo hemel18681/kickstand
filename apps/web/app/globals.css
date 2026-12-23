@@ -96,6 +96,9 @@ button, input, select { font: inherit; color: inherit; }
 .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .table th { text-align: left; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 12px 16px; border-bottom: 1px solid var(--line); background: #fbfaf7; }
 .table td { padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+/* Outer cells line up with the card's heading (20px in), so text starts on one edge. */
+.table th:first-child, .table td:first-child { padding-left: 20px; }
+.table th:last-child, .table td:last-child { padding-right: 20px; }
 .table tbody tr:last-child td { border-bottom: none; }
 .table .num, .table .actions { text-align: right; }
 .person { display: flex; align-items: center; gap: 12px; }
@@ -153,6 +156,7 @@ button, input, select { font: inherit; color: inherit; }
 .tier { flex: 1 1 280px; display: flex; flex-direction: column; gap: 18px; padding: 28px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
 .tier.featured { border: 2px solid var(--accent); }
 .tier.picked { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+.tier .btn { margin-top: auto; }
 .tier .price { font-family: var(--head); font-size: 48px; font-weight: 600; letter-spacing: -0.03em; }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .checks li { display: flex; gap: 10px; align-items: flex-start; }
@@ -222,7 +226,9 @@ summary { cursor: pointer; font-family: var(--head); font-size: 18px; font-weigh
 .label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .label-row a { font-size: 14px; font-weight: 500; }
 .saved { align-self: center; font-size: 14px; font-weight: 600; color: var(--ok); }
-.why-disabled { font-size: 13px; color: var(--muted); align-self: center; }
+.why-disabled { font-size: 13px; color: var(--muted); align-self: flex-start; margin: 0; }
+/* Each risky action in its own band, so they don't run together. */
+.danger-zone > .stack + .stack { padding-top: 16px; border-top: 1px solid var(--line); }
 input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 500; }
 .check input { margin-top: 2px; flex: none; }
@@ -249,7 +255,8 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
 .toast-close { width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
 
 /* Tabs */
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
 .tab { min-height: 44px; padding: 0 16px; border: none; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .tab[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--accent); }
 .tab[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--accent); }
@@ -262,14 +269,21 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
 .step-dot.done { border-color: var(--ok); background: var(--ok); color: #fff; }
 
 /* Filters bar (activity, admin) */
-.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+/* Filter bar: kind-of-change tabs on the left sit on the bar's own line; who and search on the right, same height. */
+.filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.filters .tabs { border-bottom: none; margin-bottom: -1px; }
+.filter-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-bottom: 10px; }
+.filter-tools .select-sm { min-width: 160px; }
 .filters .input { height: 40px; }
-.search-input { min-width: 240px; }
+.search-input { height: 40px; min-width: 270px; padding: 0 14px; border: 1px solid var(--field); border-radius: var(--radius); background: var(--card); font-size: 14px; }
+.search-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pager { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--line); }
 
 /* One-time secrets (API keys, recovery codes, webhook secrets) */
 .secret { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 14px; border-radius: var(--radius); background: var(--ground-2); font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
 .secret code { flex: 1 1 260px; }
+.secret .btn { font-family: var(--body); }
+.code-field { margin-top: 10px; max-width: 240px; }
 .codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; padding: 16px; border-radius: var(--radius); background: var(--ground-2); font-family: var(--mono); font-size: 15px; }
 .qr { width: 184px; height: 184px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .qr svg { display: block; width: 100%; height: 100%; }
@@ -294,6 +308,11 @@ details summary::-webkit-details-marker { display: none; }
 details summary::after { content: '+'; flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--ground-2); font-family: var(--body); font-weight: 500; }
 details[open] summary::after { content: '\2212'; }
 .site-foot { display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; align-items: flex-start; }
+/* The rule sits on the content's edges, not the padding's, so it lines up with everything above it. */
+.site-foot { position: relative; }
+.site-foot::before { content: ''; position: absolute; top: 0; left: 32px; right: 32px; border-top: 1px solid var(--line); }
+/* Short public pages (demo, privacy, terms) keep the footer at the bottom of the window. */
+.site-main { min-height: calc(100dvh - 260px); }
 .foot-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .foot-links a { color: var(--muted); }
 .prose { max-width: 720px; display: flex; flex-direction: column; gap: 14px; }
@@ -307,6 +326,9 @@ details[open] summary::after { content: '\2212'; }
 .demo-person { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; }
 .demo-person:hover { border-color: var(--accent); }
 .demo-person b { display: block; }
+/* Seeded-account rows on the sign-in page: email over role, so long emails never run past the border. */
+.demo-fill { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 52px; padding: 8px 14px; white-space: normal; text-align: left; }
+.demo-fill-email { max-width: 100%; overflow-wrap: anywhere; }
 
 @media (max-width: 1000px) {
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -336,12 +358,14 @@ details[open] summary::after { content: '\2212'; }
   .content { padding: 20px 16px 48px; }
   .content-inner { gap: 20px; }
   .card { padding: 20px; }
+  .card-flush { padding: 0; }
   .stat .value { font-size: 28px; }
   .auth-main { padding: 24px 16px; }
   .auth-side { padding: 28px; margin: 0 16px 16px; }
   .auth-side dl { grid-template-columns: 1fr; gap: 2px; }
   .auth-side dd { margin-bottom: 10px; overflow-wrap: anywhere; }
   .site-head, .section { padding-left: 16px; padding-right: 16px; }
+  .site-foot::before { left: 16px; right: 16px; }
   .site-nav .nav-optional { display: none; }
   .hero { gap: 32px; padding-top: 24px; padding-bottom: 48px; }
   .hero .lede { font-size: 17px; }
@@ -356,7 +380,8 @@ details[open] summary::after { content: '\2212'; }
 
   .table-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: 100%; }
-  .table-stack tr { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .table-stack tr { padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .table-stack td:first-child, .table-stack td:last-child { padding-left: 0; padding-right: 0; }
   .table-stack tbody tr:last-child { border-bottom: none; }
   .table-stack td { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; padding: 6px 0; border-bottom: none; text-align: right; overflow-wrap: anywhere; }
   .table-stack td[data-label]::before { content: attr(data-label); margin-right: auto; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -370,6 +395,8 @@ details[open] summary::after { content: '\2212'; }
   .facts { grid-template-columns: 1fr; gap: 2px; }
   .facts dd { margin-bottom: 10px; }
   .filters .input, .filters select { flex: 1 1 100%; }
+  .filter-tools { width: 100%; }
+  .filter-tools .select-sm, .filter-tools .search-input { flex: 1 1 100%; min-width: 0; }
   .dialog-actions .btn { flex: 1 1 auto; }
   .table-stack td.cell-actions { justify-content: flex-end; padding-top: 10px; }
   .table-stack td.cell-actions:empty { display: none; }
@@ -387,3 +414,22 @@ ul.codes { list-style: none; margin: 0; }
 .delivery { display: flex; gap: 10px; align-items: center; font-size: 13px; padding: 6px 0; border-top: 1px solid var(--line); }
 .delivery code { font-family: var(--mono); }
 @media (max-width: 640px) { .checkbox-grid { grid-template-columns: 1fr; } }
+
+/* Our own chevron on every dropdown: centred vertically, 12px in from the edge, with room so long
+   options never run under it. Listed with the classed selects so it wins over their background shorthand. */
+select, .field select, .workspace-select select, .select-sm {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  background-color: var(--card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23565966' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 8px;
+  cursor: pointer;
+}
+select:disabled { opacity: .6; cursor: not-allowed; }
+.nowrap { white-space: nowrap; }

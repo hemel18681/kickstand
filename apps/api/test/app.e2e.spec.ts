@@ -181,6 +181,13 @@ describe('Kickstand end to end', () => {
     expect(a.body.message).toEqual(b.body.message);
   });
 
+  it('asks for a missing password in plain words', async () => {
+    for (const password of ['', undefined, 42]) {
+      const res = await t.client().post('/auth/sign-in', { email: 'ada@example.com', password }).expect(400);
+      expect(res.body.fields.password).toBe('Enter your password');
+    }
+  });
+
   it('signs out, and signs out everywhere', async () => {
     const one = t.client();
     const two = t.client();

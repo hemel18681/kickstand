@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inboxLabel, navItems, pageTitle } from './nav.ts';
+import { activeItem, inboxLabel, navItems, pageTitle } from './nav.ts';
 
 const labels = (items: { label: string }[]) => items.map((i) => i.label);
 
@@ -32,4 +32,11 @@ test('the phone top bar names the page you are on', () => {
   assert.equal(pageTitle('/admin/workspaces/123', items), 'Admin panel');
   assert.equal(pageTitle('/app/team/invite', items), 'Team');
   assert.equal(pageTitle('/app/unknown', items), 'Kickstand');
+});
+
+test('a detail page lights up its parent menu item', () => {
+  const items = navItems({ role: 'owner', inbox: 'local', platformAdmin: true });
+  assert.equal(activeItem('/admin/workspaces/123', items)?.href, '/admin');
+  assert.equal(activeItem('/app/team', items)?.href, '/app/team');
+  assert.equal(activeItem('/app/somewhere-else', items), undefined);
 });

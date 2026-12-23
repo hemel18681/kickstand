@@ -18,6 +18,11 @@ export const passwordSchema = z
   .string()
   .min(10, 'Use at least 10 characters')
   .max(200, 'Use at most 200 characters');
+/** A password typed to prove who you are (sign-in, confirming a change). Any length a real one could have. */
+export const enteredPasswordSchema = z
+  .string({ required_error: 'Enter your password', invalid_type_error: 'Enter your password' })
+  .min(1, 'Enter your password')
+  .max(200, 'Use at most 200 characters');
 export const nameSchema = z.string().trim().min(1, 'Required').max(80, 'Use at most 80 characters');
 export const roleSchema = z.enum(['owner', 'admin', 'member']);
 export type Role = z.infer<typeof roleSchema>;

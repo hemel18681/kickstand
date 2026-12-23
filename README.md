@@ -153,7 +153,7 @@ npm run typecheck
 npm run build
 ```
 
-The API suite (53 tests) drives the real HTTP app end to end: the full owner, admin and member story; workspace isolation on every route; the demo inbox's scope; CSRF, cookie flags, rate limits and body limits; Stripe webhooks with real signatures, duplicates, out-of-order events, failed payments and cancellation; and config validation; plus two-step sign-in, sessions, profile and account deletion, workspace hand-over and deletion, plan previews, audit filters and CSV, API keys and the public API, webhook signatures, admin paging and suspension reasons, and the demo reset. Each test file gets its own fresh database. CI runs it on PGlite and on Postgres 16, builds both Docker images and validates the Terraform.
+The API suite (54 tests) drives the real HTTP app end to end: the full owner, admin and member story; workspace isolation on every route; the demo inbox's scope; CSRF, cookie flags, rate limits and body limits; Stripe webhooks with real signatures, duplicates, out-of-order events, failed payments and cancellation; and config validation; plus two-step sign-in, sessions, profile and account deletion, workspace hand-over and deletion, plan previews, audit filters and CSV, API keys and the public API, webhook signatures, admin paging and suspension reasons, and the demo reset. Each test file gets its own fresh database. CI runs it on PGlite and on Postgres 16, builds both Docker images and validates the Terraform.
 
 ## Deploy at zero cost
 
@@ -184,13 +184,13 @@ Checked here: both test suites, type checks, the production builds, the seed on 
 
 Not yet checked:
 
-- Clicking through the app in a real browser, at desktop and at phone width (the phone layout, the drawer's keyboard behaviour and the stacked tables were checked by reading the code and the built CSS, not on screen).
+- A real phone. Version 2 was clicked through by hand in Chrome at desktop and 390 px widths, retested after its fixes on Dec 21, 2026 and checked again on Dec 23.
 - A real Stripe test-mode checkout and portal session (the Stripe code is tested with signed events and a mocked Stripe client).
 - The Docker images (CI builds them; they weren't built here) and the Docker Compose stack.
 - Sending real email over SMTP.
 - Applying the Terraform, and the LocalStack profile.
 
-Version 2 (two-step sign-in, sessions, profile, account and workspace deletion, the developer area, plan previews, audit filters and the admin detail pages) passes the 53 API tests on PGlite and on Postgres 16, the 21 web tests, the type checks and the production build. It hasn't been clicked through in a browser yet.
+Version 2 (two-step sign-in, sessions, profile, account and workspace deletion, the developer area, plan previews, audit filters and the admin detail pages) passes the 54 API tests on PGlite and on Postgres 16, the 24 web tests, the type checks and the production build.
 
 Not built: social sign-in, a QR code for two-step setup (the setup key and link work with every authenticator app), usage-based billing, and the email queue worker that the Terraform's SQS queue is for.
 

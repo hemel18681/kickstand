@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { initials, seatPercent } from '@/lib/format';
 import { Mark } from './mark';
@@ -50,10 +50,15 @@ export function Avatar({ name, src, accent = false, system = false, size }: { na
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
-  if (!error) return null;
-  const message = error instanceof Error ? error.message : String(error);
+  const ref = useRef<HTMLDivElement>(null);
+  const message = error ? (error instanceof Error ? error.message : String(error)) : '';
+  // An error can come from a button far down the page; bring it into view so the click doesn't look ignored.
+  useEffect(() => {
+    if (message) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [message]);
+  if (!message) return null;
   return (
-    <div className="notice notice-bad" role="alert">
+    <div ref={ref} className="notice notice-bad" role="alert">
       {message}
     </div>
   );

@@ -89,7 +89,7 @@ export class BillingController {
   @HttpCode(200)
   @Post('billing/fake/complete')
   completeFake(@CurrentUser() user: SessionUser, @Body() body: unknown) {
-    const { sessionId } = parseBody(z.object({ sessionId: z.string().min(1) }), body);
+    const { sessionId } = parseBody(z.object({ sessionId: z.string().min(1, 'Missing checkout session') }), body);
     return this.billing.completeFakeCheckout(sessionId, user);
   }
 

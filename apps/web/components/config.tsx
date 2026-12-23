@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import type { AppConfig } from '@/lib/types';
 
@@ -38,10 +38,23 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   return <ConfigContext.Provider value={state}>{children}</ConfigContext.Provider>;
 }
 
+const noSubscribe = () => () => {};
+
+/**
+ * False while React hydrates this component (so it renders exactly what the server sent), true after.
+ * A screen inside a Suspense boundary can hydrate after the config has arrived; without this it would
+ * render the loaded config straight away and React would report a hydration mismatch.
+ */
+function useHydrated(): boolean {
+  return useSyncExternalStore(noSubscribe, () => true, () => false);
+}
+
 export function useConfig(): AppConfig {
-  return useContext(ConfigContext).config;
+  const config = useContext(ConfigContext).config;
+  return useHydrated() ? config : DEFAULT_CONFIG;
 }
 
 export function useConfigLoaded(): boolean {
-  return useContext(ConfigContext).loaded;
+  const loaded = useContext(ConfigContext).loaded;
+  return useHydrated() && loaded;
 }

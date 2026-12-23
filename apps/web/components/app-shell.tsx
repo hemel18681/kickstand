@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { planLabel, roleLabel } from '@/lib/format';
-import { navItems, pageTitle } from '@/lib/nav';
+import { activeItem, navItems, pageTitle } from '@/lib/nav';
 import { useConfig } from './config';
 import { DemoBar } from './demo-bar';
 import { Logo } from './logo';
@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {items.map((item, i) => (
           <Fragment key={item.href}>
             {item.group === 'platform' && items[i - 1]?.group !== 'platform' && <div className="nav-label">Platform</div>}
-            <Link href={item.href} className="nav-link" aria-current={pathname === item.href ? 'page' : undefined}>
+            <Link href={item.href} className="nav-link" aria-current={activeItem(pathname, items)?.href === item.href ? 'page' : undefined}>
               <Icon name={item.icon} />
               {item.label}
             </Link>

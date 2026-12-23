@@ -143,13 +143,23 @@ export function deviceLabel(userAgent: string | null): string {
   return os ? `${browser} on ${os}` : browser;
 }
 
+/** Where a session signed in from, as the start of a line: "203.0.113.7, ". Loopback reads "This computer, ". */
+export function placeLabel(ip: string | null | undefined): string {
+  if (!ip) return '';
+  const plain = ip.replace(/^::ffff:/, '');
+  if (plain === '::1' || plain === '127.0.0.1') return 'This computer, ';
+  return `${plain}, `;
+}
+
 /** "Expires in 3 days", "Expires tomorrow", "Expired". */
 export function expiresLabel(iso: string, now: Date = new Date()): string {
   const ms = new Date(iso).getTime() - now.getTime();
   if (ms <= 0) return 'Expired';
-  const days = Math.floor(ms / 86_400_000);
-  if (days >= 2) return `Expires in ${days} days`;
-  if (days === 1) return 'Expires tomorrow';
+  // Rounded, so a 7-day invitation sent a minute ago reads "7 days", not "6 days".
+  if (ms >= 86_400_000) {
+    const days = Math.round(ms / 86_400_000);
+    return days >= 2 ? `Expires in ${days} days` : 'Expires tomorrow';
+  }
   const hours = Math.max(1, Math.floor(ms / 3_600_000));
   return `Expires in ${plural(hours, 'hour')}`;
 }
@@ -166,11 +176,12 @@ export function memberActions(me: Role, target: Role, isSelf: boolean, owners: n
   };
 }
 
-const ROLE_ORDER: Record<Role, number> = { owner: 0, admin: 1, member: 2 };
-
-/** Owners first, then admins, then members; inside a role, whoever joined first. The list no longer jumps around after a change. */
+/**
+ * Whoever joined first comes first, then by name. Role is left out on purpose: a row stays where it
+ * is when its role changes, so it doesn't jump away from the pointer right after a change.
+ */
 export function sortMembers(list: Member[]): Member[] {
-  return [...list].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || a.joinedAt.localeCompare(b.joinedAt) || a.name.localeCompare(b.name));
+  return [...list].sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.name.localeCompare(b.name));
 }
 
 /** Roles a person may hand out in an invitation. */

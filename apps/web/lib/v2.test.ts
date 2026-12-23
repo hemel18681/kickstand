@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DEMO_PASSWORD as API_DEMO_PASSWORD, DEMO_PEOPLE as API_PEOPLE, DEMO_SIGN_IN } from '../../api/src/demo.ts';
 import { shouldRetry, toApiError, ApiError } from './api.ts';
 import { DEMO_PASSWORD, DEMO_PEOPLE } from './demo.ts';
-import { cents, describeActivity, deviceLabel, expiresLabel, plural, sortMembers } from './format.ts';
+import { cents, describeActivity, deviceLabel, expiresLabel, placeLabel, plural, sortMembers } from './format.ts';
 import type { Member } from './types.ts';
 
 test('plural says "1 person" and "2 people", never "1 people"', () => {
@@ -36,19 +36,22 @@ test('expiresLabel counts down in days, then hours', () => {
   assert.equal(expiresLabel('2026-01-13T13:00:00Z', now), 'Expires in 3 days');
   assert.equal(expiresLabel('2026-01-11T13:00:00Z', now), 'Expires tomorrow');
   assert.equal(expiresLabel('2026-01-10T15:30:00Z', now), 'Expires in 3 hours');
+  assert.equal(expiresLabel('2026-01-17T11:59:00Z', now), 'Expires in 7 days');
   assert.equal(expiresLabel('2026-01-10T12:10:00Z', now), 'Expires in 1 hour');
   assert.equal(expiresLabel('2026-01-10T11:00:00Z', now), 'Expired');
 });
 
-test('sortMembers puts owners, then admins, then members, oldest first', () => {
+test('sortMembers keeps join order, so a row stays put when its role changes', () => {
   const m = (name: string, role: Member['role'], joinedAt: string) => ({ userId: name, name, email: `${name}@x.example`, role, joinedAt }) as Member;
-  const sorted = sortMembers([
-    m('Zed', 'member', '2026-01-01T00:00:00Z'),
+  const before = [
+    m('Bob', 'owner', '2026-01-01T00:00:00Z'),
+    m('Zed', 'member', '2026-01-03T00:00:00Z'),
     m('Ann', 'admin', '2026-01-05T00:00:00Z'),
-    m('Bob', 'owner', '2026-01-09T00:00:00Z'),
-    m('Cat', 'member', '2025-12-01T00:00:00Z'),
-  ]);
-  assert.deepEqual(sorted.map((x) => x.name), ['Bob', 'Ann', 'Cat', 'Zed']);
+    m('Cat', 'member', '2026-01-05T00:00:00Z'),
+  ];
+  assert.deepEqual(sortMembers(before).map((x) => x.name), ['Bob', 'Zed', 'Ann', 'Cat']);
+  const after = before.map((x) => (x.name === 'Zed' ? { ...x, role: 'admin' as const } : x));
+  assert.deepEqual(sortMembers(after).map((x) => x.name), ['Bob', 'Zed', 'Ann', 'Cat']);
 });
 
 test('busy servers and dropped connections get a friendly message and one retry', () => {
@@ -75,4 +78,11 @@ test('the demo sign-in list matches the people the API seeds', () => {
     DEMO_PEOPLE.map((p) => ({ email: p.email, name: p.name, label: p.label })),
     offered.map((p) => ({ email: p.email, name: p.name, label: p.label })),
   );
+});
+
+test('placeLabel hides loopback addresses and the IPv4-in-IPv6 prefix', () => {
+  assert.equal(placeLabel('::1'), 'This computer, ');
+  assert.equal(placeLabel('::ffff:127.0.0.1'), 'This computer, ');
+  assert.equal(placeLabel('::ffff:203.0.113.7'), '203.0.113.7, ');
+  assert.equal(placeLabel(null), '');
 });

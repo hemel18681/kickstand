@@ -116,6 +116,7 @@ export default function ActivityPage() {
             </button>
           ))}
         </div>
+        <div className="filter-tools">
         <label className="sr-only" htmlFor="activity-actor">
           Who did it
         </label>
@@ -138,6 +139,7 @@ export default function ActivityPage() {
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />
+        </div>
       </div>
 
       <ErrorNote error={first.error ?? more.error} />

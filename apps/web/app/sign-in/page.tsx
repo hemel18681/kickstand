@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { AuthLayout } from '@/components/auth-layout';
 import { useConfig } from '@/components/config';
-import { ErrorNote, Field, fieldAria, PasswordInput, useAction } from '@/components/ui';
+import { ErrorNote, Field, fieldAria, fieldError, formError, PasswordInput, useAction } from '@/components/ui';
 import { api } from '@/lib/api';
 import { DEMO_PASSWORD, DEMO_PEOPLE } from '@/lib/demo';
 import { safeNext } from '@/lib/redirect';
@@ -66,10 +66,10 @@ function SignInForm() {
             {useRecovery ? 'Enter one of the recovery codes you saved. Each one works once.' : 'Enter the 6-digit code from your authenticator app.'}
           </p>
         </div>
-        <ErrorNote error={error} />
-        <Field label={useRecovery ? 'Recovery code' : 'Code'} id="code">
+        <ErrorNote error={formError(error)} />
+        <Field label={useRecovery ? 'Recovery code' : 'Code'} id="code" error={fieldError(error, 'code')}>
           <input
-            {...fieldAria('code')}
+            {...fieldAria('code', fieldError(error, 'code'))}
             className={useRecovery ? undefined : 'code-input'}
             inputMode={useRecovery ? 'text' : 'numeric'}
             autoComplete="one-time-code"
@@ -138,16 +138,35 @@ function SignInForm() {
             Sign in to your workspace.
           </p>
         </div>
-        <ErrorNote error={error} />
-        <Field label="Email" id="email">
-          <input {...fieldAria('email')} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        {/* Field problems show under their own field; only a whole-form problem (wrong password, locked) shows here. */}
+        <ErrorNote error={formError(error)} />
+        <Field label="Email" id="email" error={fieldError(error, 'email')}>
+          <input
+            {...fieldAria('email', fieldError(error, 'email'))}
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </Field>
         <div className="field">
           <span className="label-row">
             <label htmlFor="password">Password</label>
             <Link href="/forgot-password">Forgot password?</Link>
           </span>
-          <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput
+            {...fieldAria('password', fieldError(error, 'password'))}
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {fieldError(error, 'password') && (
+            <span id="password-error" className="error" role="alert">
+              {fieldError(error, 'password')}
+            </span>
+          )}
         </div>
         <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
@@ -167,14 +186,13 @@ function SignInForm() {
               <button
                 key={p.email}
                 type="button"
-                className="btn btn-sm btn-block"
-                style={{ justifyContent: 'space-between' }}
+                className="btn btn-block demo-fill"
                 onClick={() => {
                   setEmail(p.email);
                   setPassword(DEMO_PASSWORD);
                 }}
               >
-                <span>{p.email}</span>
+                <span className="demo-fill-email">{p.email}</span>
                 <span className="small muted">{p.label}</span>
               </button>
             ))}

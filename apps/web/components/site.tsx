@@ -30,7 +30,7 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
 /** The footer on the public pages. The code link only shows when NEXT_PUBLIC_REPO_URL is set, so a private repo never leads visitors to a 404. */
 export function SiteFooter() {
   return (
-    <footer className="section site-foot" style={{ paddingTop: 32, paddingBottom: 48, borderTop: '1px solid var(--line)' }}>
+    <footer className="section site-foot" style={{ paddingTop: 32, paddingBottom: 48 }}>
       <div className="stack" style={{ gap: 8 }}>
         <Logo />
         <p className="small muted">Open-source SaaS starter. NestJS, Next.js, Postgres and Stripe.</p>

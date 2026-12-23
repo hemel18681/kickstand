@@ -10,6 +10,12 @@ import { api } from '@/lib/api';
 import { formatDate, timeAgo } from '@/lib/format';
 import type { ApiKey, NewApiKey, Webhook } from '@/lib/types';
 
+/** The API allows http://localhost only on a development server, so the hint says so only there. */
+const HOOK_HINT =
+  process.env.NODE_ENV === 'production'
+    ? 'An https:// address on the public internet.'
+    : 'An https:// address on the public internet. While you run Kickstand on your own computer, http://localhost works too.';
+
 /** Plain words for each event a webhook can ask for. */
 const EVENT_LABEL: Record<string, string> = {
   'member.invited': 'Someone is invited',
@@ -90,8 +96,8 @@ function ApiKeys({ orgId }: { orgId: string }) {
           </div>
         )}
         <form className="row" onSubmit={submit} noValidate style={{ alignItems: 'flex-end' }}>
-          <Field label="Key name" id="key-name" error={nameError} className="grow" hint={nameError ? undefined : 'For example "Reporting script".'}>
-            <input {...fieldAria('key-name', nameError, true)} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+          <Field label="Key name" id="key-name" error={nameError} className="grow">
+            <input {...fieldAria('key-name', nameError, true)} placeholder="For example: Reporting script" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
           </Field>
           <button className="btn btn-primary" disabled={create.busy || !name.trim() || !me.user.emailVerified}>
             {create.busy ? 'Creating…' : 'Create key'}
@@ -303,13 +309,14 @@ function Webhooks({ orgId }: { orgId: string }) {
       </div>
       <div className="stack" style={{ gap: 14, padding: '0 20px 20px' }}>
         <p className="muted small">Kickstand posts a signed JSON message to your address when something changes in this workspace.</p>
-        {fresh && (
+        {/* Only while that webhook is still there: deleting it right after adding it clears the notice too. */}
+        {fresh && hooks.data?.items.some((h) => h.url === fresh.url) && (
           <div className="notice notice-ok" role="status">
             Added {fresh.url}. Its signing secret is below, under the webhook.
           </div>
         )}
         <form className="stack" onSubmit={submit} noValidate style={{ gap: 12 }}>
-          <Field label="Address" id="hook-url" error={urlError} hint={urlError ? undefined : 'An https:// address on the public internet.'}>
+          <Field label="Address" id="hook-url" error={urlError} hint={urlError ? undefined : HOOK_HINT}>
             <input {...fieldAria('hook-url', urlError, true)} type="url" inputMode="url" placeholder="https://example.com/hooks/kickstand" value={url} onChange={(e) => setUrl(e.target.value)} />
           </Field>
           {hooks.data && <EventPicker events={hooks.data.events} value={events} onChange={setEvents} idPrefix="new" />}

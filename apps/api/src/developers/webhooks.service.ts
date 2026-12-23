@@ -209,7 +209,7 @@ export class WebhooksService implements OnModuleInit, OnApplicationShutdown {
       status = res.status;
       if (!res.ok) error = `Answered ${res.status}`;
     } catch (err) {
-      error = err instanceof Error ? (err.name === 'TimeoutError' ? `No answer within ${TIMEOUT_MS / 1000} seconds` : err.message) : String(err);
+      error = deliveryError(err);
     }
     const ok = error === null;
     const duration = Date.now() - started;
@@ -244,6 +244,32 @@ export class WebhooksService implements OnModuleInit, OnApplicationShutdown {
 
 function fieldError(message: string) {
   return new BadRequestException({ message: 'Some fields need attention', fields: { url: message } });
+}
+
+/**
+ * A failed delivery in words a developer can act on. Node's fetch only says "fetch failed";
+ * the real reason (connection refused, unknown host...) is in its cause.
+ */
+export function deliveryError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  if (err.name === 'TimeoutError') return `No answer within ${TIMEOUT_MS / 1000} seconds`;
+  const code = (err.cause as { code?: string } | undefined)?.code;
+  switch (code) {
+    case 'ECONNREFUSED':
+      return 'Nothing is listening at that address';
+    case 'ENOTFOUND':
+    case 'EAI_AGAIN':
+      return "That host name couldn't be found";
+    case 'ECONNRESET':
+      return 'The connection was closed before an answer came';
+    case 'CERT_HAS_EXPIRED':
+    case 'DEPTH_ZERO_SELF_SIGNED_CERT':
+    case 'SELF_SIGNED_CERT_IN_CHAIN':
+    case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE':
+      return "The address's HTTPS certificate isn't trusted";
+    default:
+      return err.message === 'fetch failed' ? `Couldn't connect${code ? ` (${code})` : ''}` : err.message;
+  }
 }
 
 /** Loopback, private, link-local and other addresses that are not on the public internet. */

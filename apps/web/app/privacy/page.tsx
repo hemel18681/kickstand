@@ -7,7 +7,7 @@ export default function PrivacyPage() {
   return (
     <>
       <SiteHeader />
-      <main id="main" className="section prose" style={{ paddingBottom: 80 }}>
+      <main id="main" className="section site-main prose" style={{ paddingBottom: 80 }}>
         <h1>Privacy</h1>
         <p className="muted">A plain-language template that ships with Kickstand. If you run this app for customers, replace it with your own policy.</p>
         <h2>What we keep</h2>

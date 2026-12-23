@@ -6,7 +6,7 @@ import { AppConfig, CONFIG } from '../config';
 import { Public } from '../common/decorators';
 import { clientIp, CurrentUser } from '../common/request';
 import type { AppRequest, SessionUser } from '../common/request';
-import { emailSchema, nameSchema, parseBody, passwordSchema } from '../common/validation';
+import { emailSchema, enteredPasswordSchema, nameSchema, parseBody, passwordSchema } from '../common/validation';
 import { authRateLimit } from '../common/throttle';
 import { AuthService } from './auth.service';
 import { SessionsService } from './sessions.service';
@@ -46,7 +46,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('sign-in')
   async signIn(@Body() body: unknown, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
-    const { email, password } = parseBody(z.object({ email: emailSchema, password: z.string().min(1).max(200) }), body);
+    const { email, password } = parseBody(z.object({ email: emailSchema, password: enteredPasswordSchema }), body);
     const result = await this.auth.signIn(email, password, this.meta(req));
     if (result.kind === 'two-factor') return { twoFactorRequired: true, ticket: result.ticket };
     this.setCookie(res, result.token);
@@ -59,7 +59,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('sign-in/2fa')
   async signInCode(@Body() body: unknown, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
-    const { ticket, code } = parseBody(z.object({ ticket: z.string().min(1).max(100), code: z.string().trim().min(6, 'Enter the 6-digit code').max(20) }), body);
+    const { ticket, code } = parseBody(z.object({ ticket: z.string().min(1, 'Sign in again').max(100), code: z.string().trim().min(6, 'Enter the 6-digit code').max(20) }), body);
     const { user, token } = await this.auth.signInSecondStep(ticket, code, this.meta(req));
     this.setCookie(res, token);
     return this.auth.me(user);
@@ -109,7 +109,7 @@ export class AuthController {
   @HttpCode(204)
   @Post('delete-account')
   async deleteAccount(@CurrentUser() user: SessionUser, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const { password } = parseBody(z.object({ password: z.string().min(1, 'Enter your password').max(200) }), body);
+    const { password } = parseBody(z.object({ password: enteredPasswordSchema }), body);
     await this.auth.deleteAccount(user, password);
     res.clearCookie(this.config.session.cookieName, { path: '/' });
   }
@@ -143,7 +143,7 @@ export class AuthController {
   @HttpCode(204)
   @Post('2fa/disable')
   async disableTwoFactor(@CurrentUser() user: SessionUser, @Body() body: unknown) {
-    const { password } = parseBody(z.object({ password: z.string().min(1, 'Enter your password').max(200) }), body);
+    const { password } = parseBody(z.object({ password: enteredPasswordSchema }), body);
     await this.auth.disableTwoFactor(user, password);
   }
 
@@ -151,7 +151,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('2fa/recovery-codes')
   recoveryCodes(@CurrentUser() user: SessionUser, @Body() body: unknown) {
-    const { password } = parseBody(z.object({ password: z.string().min(1, 'Enter your password').max(200) }), body);
+    const { password } = parseBody(z.object({ password: enteredPasswordSchema }), body);
     return this.auth.newRecoveryCodes(user, password);
   }
 
@@ -166,7 +166,7 @@ export class AuthController {
   @HttpCode(204)
   @Post('verify-email')
   async verify(@Body() body: unknown) {
-    const { token } = parseBody(z.object({ token: z.string().min(1).max(100) }), body);
+    const { token } = parseBody(z.object({ token: z.string().min(1, 'This link is missing its code. Open the link from the email again.').max(100) }), body);
     await this.auth.verifyEmail(token);
   }
 
@@ -185,7 +185,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('reset-password')
   async reset(@Body() body: unknown, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
-    const { token, password } = parseBody(z.object({ token: z.string().min(1).max(100), password: passwordSchema }), body);
+    const { token, password } = parseBody(z.object({ token: z.string().min(1, 'This link is missing its code. Open the link from the email again.').max(100), password: passwordSchema }), body);
     const { user, token: session } = await this.auth.resetPassword(token, password, this.meta(req));
     if (!user || !session) return { signInAgain: true };
     this.setCookie(res, session);
@@ -197,7 +197,7 @@ export class AuthController {
   @Post('change-password')
   async changePassword(@CurrentUser() user: SessionUser, @Body() body: unknown, @Req() req: AppRequest) {
     const { currentPassword, newPassword } = parseBody(
-      z.object({ currentPassword: z.string().min(1).max(200), newPassword: passwordSchema }),
+      z.object({ currentPassword: enteredPasswordSchema, newPassword: passwordSchema }),
       body,
     );
     await this.auth.changePassword(user, req.sessionTokenHash!, currentPassword, newPassword);
