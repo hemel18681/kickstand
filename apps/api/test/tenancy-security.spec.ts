@@ -15,7 +15,7 @@ describe('Workspace isolation', () => {
     const b = t.client();
     const { orgId: orgA } = await a.signUp('Owner A', 'a@example.com');
     const { orgId: orgB } = await b.signUp('Owner B', 'b@example.com');
-    await b.post('/auth/verify-email', { token: tokenFrom(await t.lastLink('b@example.com', '/verify-email')) }).expect(204);
+    await b.post('/auth/verify-email', { token: tokenFrom(await t.lastLink('b@example.com', '/verify-email')) }).expect(200);
 
     // Another workspace looks like it doesn't exist (404, not 403), on every route.
     for (const path of [`/orgs/${orgA}`, `/orgs/${orgA}/members`, `/orgs/${orgA}/invitations`, `/orgs/${orgA}/audit-logs`, `/orgs/${orgA}/billing`]) {
@@ -138,8 +138,25 @@ describe('Request safety', () => {
     const token = tokenFrom(await t.lastLink('owner-link@example.com', '/verify-email'));
     const phone = t.client(); // the link is opened where the email is read, with no session
     await phone.post('/auth/verify-email', { token: token.slice(0, -2) + 'xx' }).expect(400);
-    await phone.post('/auth/verify-email', { token }).expect(204);
-    await phone.post('/auth/verify-email', { token }).expect(400);
+    expect((await phone.post('/auth/verify-email', { token }).expect(200)).body).toEqual({ alreadyVerified: false });
     expect((await laptop.get('/auth/me').expect(200)).body.user.emailVerified).toBe(true);
+    // Opening the same link again (a second click, a mail scanner) says it's confirmed, not that it failed.
+    expect((await phone.post('/auth/verify-email', { token }).expect(200)).body).toEqual({ alreadyVerified: true });
+    // Asking for a new link once confirmed sends nothing and says so.
+    expect((await laptop.post('/auth/resend-verification').expect(200)).body).toEqual({ alreadyVerified: true });
+  });
+
+  it('still refuses a used link while the email is not confirmed', async () => {
+    const owner = t.client();
+    await owner.signUp('Old Link', 'old-link@example.com');
+    const first = tokenFrom(await t.lastLink('old-link@example.com', '/verify-email'));
+    // A new link replaces the first one; the first no longer works, and nothing is confirmed by it.
+    expect((await owner.post('/auth/resend-verification').expect(200)).body).toEqual({ alreadyVerified: false });
+    await t.client().post('/auth/verify-email', { token: first }).expect(400);
+    expect((await owner.get('/auth/me').expect(200)).body.user.emailVerified).toBe(false);
+    const second = tokenFrom(await t.lastLink('old-link@example.com', '/verify-email'));
+    expect((await t.client().post('/auth/verify-email', { token: second }).expect(200)).body).toEqual({ alreadyVerified: false });
+    // Now confirmed, the old replaced link reads as confirmed too.
+    expect((await t.client().post('/auth/verify-email', { token: first }).expect(200)).body).toEqual({ alreadyVerified: true });
   });
 });

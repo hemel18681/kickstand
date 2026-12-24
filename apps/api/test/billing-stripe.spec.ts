@@ -110,7 +110,7 @@ describe('Stripe billing through the API', () => {
   it('upgrades on a signed webhook, once, and follows later changes', async () => {
     const owner = t.client();
     const { orgId } = await owner.signUp('Mae Jemison', 'mae@example.com');
-    await owner.post('/auth/verify-email', { token: new URL(await t.lastLink('mae@example.com', '/verify-email')).searchParams.get('token') }).expect(204);
+    await owner.post('/auth/verify-email', { token: new URL(await t.lastLink('mae@example.com', '/verify-email')).searchParams.get('token') }).expect(200);
     const checkout = await owner.post(`/orgs/${orgId}/billing/checkout`, { plan: 'pro' }).expect(201);
     expect(checkout.body.url).toMatch(/^https:\/\/checkout\.stripe\.com\//);
 

@@ -156,18 +156,18 @@ export class AuthController {
   }
 
   @AuthThrottle()
-  @HttpCode(204)
+  @HttpCode(200)
   @Post('resend-verification')
-  async resend(@CurrentUser() user: SessionUser) {
-    await this.auth.sendVerification(user);
+  resend(@CurrentUser() user: SessionUser) {
+    return this.auth.sendVerification(user);
   }
 
   @Public()
-  @HttpCode(204)
+  @HttpCode(200)
   @Post('verify-email')
-  async verify(@Body() body: unknown) {
+  verify(@Body() body: unknown) {
     const { token } = parseBody(z.object({ token: z.string().min(1, 'This link is missing its code. Open the link from the email again.').max(100) }), body);
-    await this.auth.verifyEmail(token);
+    return this.auth.verifyEmail(token);
   }
 
   @Public()

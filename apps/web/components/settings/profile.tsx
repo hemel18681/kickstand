@@ -144,7 +144,11 @@ export function ProfileTab() {
                   className="btn-link"
                   disabled={resend.busy || resent}
                   onClick={async () => {
-                    if (await resend.run(() => api('/auth/resend-verification', { method: 'POST' }))) setResent(true);
+                    let alreadyVerified = false;
+                    if (await resend.run(async () => void ({ alreadyVerified } = await api<{ alreadyVerified: boolean }>('/auth/resend-verification', { method: 'POST' })))) {
+                      if (alreadyVerified) await refresh();
+                      else setResent(true);
+                    }
                   }}
                 >
                   {resent ? 'Sent. Check your email.' : 'Send the link again'}

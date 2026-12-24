@@ -11,14 +11,19 @@ import type { Overview } from '@/lib/types';
 
 /** Shown on every workspace page until the person confirms their email; inviting and upgrading wait for it. */
 export function VerifyBanner() {
-  const { me } = useSession();
+  const { me, refresh } = useSession();
   const config = useConfig();
   const [sent, setSent] = useState(false);
   const { busy, error, run } = useAction();
   if (me.user.emailVerified) return null;
 
   async function resend() {
-    if (await run(() => api('/auth/resend-verification', { method: 'POST' }))) setSent(true);
+    let alreadyVerified = false;
+    if (await run(async () => void ({ alreadyVerified } = await api<{ alreadyVerified: boolean }>('/auth/resend-verification', { method: 'POST' })))) {
+      // Confirmed in another tab or on another device: reload, and the banner goes away.
+      if (alreadyVerified) await refresh();
+      else setSent(true);
+    }
   }
 
   const where =

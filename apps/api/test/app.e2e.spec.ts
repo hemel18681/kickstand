@@ -38,10 +38,10 @@ describe('Kickstand end to end', () => {
     // Unverified owners can't invite yet.
     await owner.post(`/orgs/${orgId}/invitations`, { email: 'grace@example.com', role: 'admin' }).expect(403);
 
-    // Verify through the emailed link; it works once.
+    // Verify through the emailed link; opening it again reads as confirmed, not as an error.
     const verifyToken = tokenFrom(await t.lastLink('ada@example.com', '/verify-email'));
-    await owner.post('/auth/verify-email', { token: verifyToken }).expect(204);
-    await owner.post('/auth/verify-email', { token: verifyToken }).expect(400);
+    await owner.post('/auth/verify-email', { token: verifyToken }).expect(200);
+    expect((await owner.post('/auth/verify-email', { token: verifyToken }).expect(200)).body).toEqual({ alreadyVerified: true });
     expect((await owner.get('/auth/me').expect(200)).body.user.emailVerified).toBe(true);
 
     // Rename the workspace.

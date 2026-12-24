@@ -226,15 +226,34 @@ export class AuthService {
     };
   }
 
-  async sendVerification(user: SessionUser) {
-    if (user.emailVerified) throw new BadRequestException('Your email is already verified');
+  /** Sends a new confirmation link. Someone already confirmed gets no email, and is told so. */
+  async sendVerification(user: SessionUser): Promise<{ alreadyVerified: boolean }> {
+    if (user.emailVerified) return { alreadyVerified: true };
     const token = await this.issueToken(this.db, user.id, 'verify');
     await this.mail.send(user.email, verifyEmail(user.name, `${this.config.appUrl}/verify-email?token=${token}`));
+    return { alreadyVerified: false };
   }
 
-  async verifyEmail(token: string) {
-    const userId = await this.useToken(token, 'verify');
-    await this.db.query('update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [userId]);
+  /**
+   * Confirms the email behind a link. Opening a real link again after the email is confirmed
+   * (a second click, a mail scanner that opened it first, an older link) reports success
+   * instead of an error, since the email is confirmed. It grants nothing else: no session.
+   */
+  async verifyEmail(token: string): Promise<{ alreadyVerified: boolean }> {
+    try {
+      const userId = await this.useToken(token, 'verify');
+      await this.db.query('update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [userId]);
+      return { alreadyVerified: false };
+    } catch (e) {
+      const [row] = await this.db.query<{ verified: boolean }>(
+        `select u.email_verified_at is not null as verified
+           from email_tokens t join users u on u.id = t.user_id
+          where t.token_hash = $1 and t.purpose = 'verify'`,
+        [sha256(token)],
+      );
+      if (row?.verified) return { alreadyVerified: true };
+      throw e;
+    }
   }
 
   /** Always succeeds from the caller's view, so it can't be used to find out who has an account. */

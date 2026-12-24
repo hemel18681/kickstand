@@ -151,9 +151,11 @@ npm test                 # API on PGlite, plus the web helpers
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/postgres npm test -w apps/api   # API on real Postgres
 npm run typecheck
 npm run build
+# Browser tests: seed, start the API with PUBLIC_DEMO=true and DEMO_INBOX=true, start the web app, then
+npx playwright install chromium && npm run test:e2e -w apps/web
 ```
 
-The API suite (54 tests) drives the real HTTP app end to end: the full owner, admin and member story; workspace isolation on every route; the demo inbox's scope; CSRF, cookie flags, rate limits and body limits; Stripe webhooks with real signatures, duplicates, out-of-order events, failed payments and cancellation; and config validation; plus two-step sign-in, sessions, profile and account deletion, workspace hand-over and deletion, plan previews, audit filters and CSV, API keys and the public API, webhook signatures, admin paging and suspension reasons, and the demo reset. Each test file gets its own fresh database. CI runs it on PGlite and on Postgres 16, builds both Docker images and validates the Terraform.
+The API suite (55 tests) drives the real HTTP app end to end: the full owner, admin and member story; workspace isolation on every route; the demo inbox's scope; CSRF, cookie flags, rate limits and body limits; Stripe webhooks with real signatures, duplicates, out-of-order events, failed payments and cancellation; and config validation; plus two-step sign-in, sessions, profile and account deletion, workspace hand-over and deletion, plan previews, audit filters and CSV, API keys and the public API, webhook signatures, admin paging and suspension reasons, and the demo reset. Each test file gets its own fresh database. The browser suite (Playwright, 16 tests) signs in on the demo and checks the app shell layout on desktop and phone, the demo bar for sample people and for people with their own account, and the confirm-email page. CI runs the API suite on PGlite and on Postgres 16, runs the browser suite against a production build, builds both Docker images and validates the Terraform.
 
 ## Deploy at zero cost
 

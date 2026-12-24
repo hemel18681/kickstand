@@ -17,7 +17,7 @@ async function verifiedOwner(t: TestApp, name: string, email: string) {
   const c = t.client();
   const { orgId, user } = await c.signUp(name, email);
   const token = tokenFrom(await t.lastLink(email, '/verify-email'));
-  await c.post('/auth/verify-email', { token }).expect(204);
+  await c.post('/auth/verify-email', { token }).expect(200);
   return { c, orgId, userId: user.id as string };
 }
 
