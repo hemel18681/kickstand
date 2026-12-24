@@ -38,7 +38,7 @@ Kickstand is the part of a SaaS product that every customer expects on day one a
 
 ## Screenshots
 
-Screenshots and a live demo link are coming soon. To see it now, follow the [quick start](#quick-start): it runs locally in a few minutes with no accounts.
+**Live demo: [kickstand-demo.vercel.app](https://kickstand-demo.vercel.app)**. Open [/demo](https://kickstand-demo.vercel.app/demo) to sign in as a sample owner, member or platform admin with one click. The demo data resets every night, and billing and email run in demo mode (no real charges or mail). To run it yourself, follow the [quick start](#quick-start): it runs locally in a few minutes with no accounts.
 
 <!-- Add images to docs/screenshots/ and list them here, for example:
 ![Dashboard](docs/screenshots/dashboard.png) -->
