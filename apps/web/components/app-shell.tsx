@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="shell" data-menu={menuOpen ? 'open' : 'closed'}>
-      {config.publicDemo && <DemoBar />}
+      {config.publicDemo && <DemoBar email={me.user.email} />}
       <header className="topbar">
         <Logo href="/app" />
         <span className="topbar-title" aria-hidden="true">

@@ -12,3 +12,21 @@ export const DEMO_PEOPLE = [
 
 /** The seed's shared password. Only ever used against seeded demo data. */
 export const DEMO_PASSWORD = 'kickstand-demo-1';
+
+/**
+ * Every account the demo seed creates, including the ones the picker doesn't offer.
+ * Anyone else on a hosted demo signed up with their own account. A test keeps this in step with the API.
+ */
+export const SEEDED_EMAILS = [
+  'maya@northwind.example',
+  'tomas@northwind.example',
+  'priya@northwind.example',
+  'sam@northwind.example',
+  'lena@brightside.example',
+  'founder@kickstand.dev',
+] as const;
+
+/** True for the seeded sample people, false for someone signed in with their own account. */
+export function isSeededPerson(email: string | null | undefined): boolean {
+  return !!email && (SEEDED_EMAILS as readonly string[]).includes(email.trim().toLowerCase());
+}

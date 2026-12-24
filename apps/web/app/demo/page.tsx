@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useConfig, useConfigLoaded } from '@/components/config';
 import { SiteFooter, SiteHeader } from '@/components/site';
 import { Avatar, ErrorNote, Loading, useAction } from '@/components/ui';
 import { api } from '@/lib/api';
 import { DEMO_PEOPLE } from '@/lib/demo';
+import type { Me } from '@/lib/types';
 
 /** One-click sign-in as each seeded person. Only on a server started with PUBLIC_DEMO=true. */
 export default function DemoPage() {
@@ -16,6 +17,14 @@ export default function DemoPage() {
   const router = useRouter();
   const action = useAction();
   const [who, setWho] = useState('');
+  // Who is signed in already, if anyone: picking a person replaces that session, so say so first.
+  const [me, setMe] = useState<Me | null>();
+
+  useEffect(() => {
+    api<Me>('/auth/me')
+      .then(setMe)
+      .catch(() => setMe(null));
+  }, []);
 
   async function signInAs(email: string) {
     setWho(email);
@@ -49,6 +58,16 @@ export default function DemoPage() {
           </div>
         ) : (
           <>
+            {me && (
+              <div className="notice notice-info signed-in-note" role="status">
+                <span>
+                  You&apos;re signed in as <b>{me.user.name}</b> ({me.user.email}). Picking a person below signs you out of this account.
+                </span>
+                <Link className="btn btn-sm" href={me.workspaces.length === 0 && me.user.isPlatformAdmin ? '/admin' : '/app'}>
+                  Back to your workspace
+                </Link>
+              </div>
+            )}
             <ErrorNote error={action.error} />
             <div className="demo-people">
               {DEMO_PEOPLE.map((p) => (
