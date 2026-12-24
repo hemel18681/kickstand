@@ -109,7 +109,8 @@ button, input, select { font: inherit; color: inherit; }
 .list li:last-child { border-bottom: none; }
 
 /* App shell */
-.shell { min-height: 100vh; display: flex; flex-wrap: wrap; }
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.shell-body { flex: 1 0 auto; display: flex; flex-wrap: wrap; }
 .sidebar { flex: 1 1 260px; max-width: 300px; min-width: 248px; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); }
 .sidebar .brand { padding: 0 8px 20px; }
 .nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: var(--radius); text-decoration: none; font-weight: 500; color: var(--muted); }
@@ -203,7 +204,7 @@ summary { cursor: pointer; font-family: var(--head); font-size: 18px; font-weigh
 .banner q { font-style: italic; }
 
 /* Hosted demo bar */
-.demo-bar { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: center; padding: 8px 16px; background: var(--ink); color: var(--ground); font-size: 14px; text-align: center; }
+.demo-bar { flex: none; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: center; padding: 8px 16px; background: var(--ink); color: var(--ground); font-size: 14px; text-align: center; }
 .demo-bar a { color: #c7cdfb; font-weight: 600; }
 
 /* Workspace switcher: name in the box, role and plan underneath */
@@ -341,7 +342,7 @@ details[open] summary::after { content: '\2212'; }
  *   390px        - the phone width every phone board is drawn at
  */
 @media (max-width: 900px) {
-  .shell { display: block; }
+  .shell, .shell-body { display: block; }
   .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px 8px 16px; background: var(--ground); border-bottom: 1px solid var(--line); }
   .topbar-title { flex: 1; min-width: 0; text-align: center; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .menu-button { gap: 6px; }

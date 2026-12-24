@@ -11,3 +11,6 @@ coverage/
 *.tfstate
 *.tfstate.*
 *.tfplan
+test-results/
+playwright-report/
+apps/web/e2e/.auth/

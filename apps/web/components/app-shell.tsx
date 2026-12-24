@@ -117,58 +117,61 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </header>
       {menuOpen && <div className="scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />}
-      <nav ref={panel} id="main-menu" className="sidebar" aria-label="Main">
-        <div className="brand">
-          <Logo href="/app" />
-        </div>
-        {me.workspaces.length > 0 && (
-          <div className="workspace-select">
-            <label>
-              <span className="sr-only">Workspace</span>
-              {/* Names only, so long ones fit; the role and plan of the chosen one show underneath. */}
-              <select value={workspace?.id} onChange={(e) => selectWorkspace(e.target.value)} title={workspace?.name}>
-                {me.workspaces.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {workspace && (
-              <span className="small muted workspace-meta">
-                {roleLabel(workspace.role)} · {planLabel(workspace.plan)}
-                {workspace.suspended && ' · Suspended'}
-              </span>
-            )}
+      {/* The side menu and the page share their own row, so the demo bar above keeps its natural height on short pages. */}
+      <div className="shell-body">
+        <nav ref={panel} id="main-menu" className="sidebar" aria-label="Main">
+          <div className="brand">
+            <Logo href="/app" />
           </div>
-        )}
-        {items.map((item, i) => (
-          <Fragment key={item.href}>
-            {item.group === 'platform' && items[i - 1]?.group !== 'platform' && <div className="nav-label">Platform</div>}
-            <Link href={item.href} className="nav-link" aria-current={activeItem(pathname, items)?.href === item.href ? 'page' : undefined}>
-              <Icon name={item.icon} />
-              {item.label}
-            </Link>
-          </Fragment>
-        ))}
-        <div className="me">
-          <Avatar name={me.user.name} src={me.user.avatarUrl} accent />
-          <div className="who">
-            <b>{me.user.name}</b>
-            <span>{me.user.email}</span>
+          {me.workspaces.length > 0 && (
+            <div className="workspace-select">
+              <label>
+                <span className="sr-only">Workspace</span>
+                {/* Names only, so long ones fit; the role and plan of the chosen one show underneath. */}
+                <select value={workspace?.id} onChange={(e) => selectWorkspace(e.target.value)} title={workspace?.name}>
+                  {me.workspaces.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {workspace && (
+                <span className="small muted workspace-meta">
+                  {roleLabel(workspace.role)} · {planLabel(workspace.plan)}
+                  {workspace.suspended && ' · Suspended'}
+                </span>
+              )}
+            </div>
+          )}
+          {items.map((item, i) => (
+            <Fragment key={item.href}>
+              {item.group === 'platform' && items[i - 1]?.group !== 'platform' && <div className="nav-label">Platform</div>}
+              <Link href={item.href} className="nav-link" aria-current={activeItem(pathname, items)?.href === item.href ? 'page' : undefined}>
+                <Icon name={item.icon} />
+                {item.label}
+              </Link>
+            </Fragment>
+          ))}
+          <div className="me">
+            <Avatar name={me.user.name} src={me.user.avatarUrl} accent />
+            <div className="who">
+              <b>{me.user.name}</b>
+              <span>{me.user.email}</span>
+            </div>
+            <button type="button" className="btn btn-sm icon-button" aria-label="Sign out" title="Sign out" onClick={signOut}>
+              <Icon name="out" />
+            </button>
           </div>
-          <button type="button" className="btn btn-sm icon-button" aria-label="Sign out" title="Sign out" onClick={signOut}>
-            <Icon name="out" />
-          </button>
-        </div>
-      </nav>
-      <main className="content" id="main">
-        <div className="content-inner">
-          {workspacePage && <VerifyBanner />}
-          {workspacePage && workspace?.suspended && <SuspendedBanner />}
-          {children}
-        </div>
-      </main>
+        </nav>
+        <main className="content" id="main">
+          <div className="content-inner">
+            {workspacePage && <VerifyBanner />}
+            {workspacePage && workspace?.suspended && <SuspendedBanner />}
+            {children}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
