@@ -4,7 +4,7 @@
 #   - Run it by hand from the Actions tab: "seed" adds the demo data once (safe to repeat),
 #     "reset" wipes and re-seeds right away.
 #
-# Needs the repository secret DATABASE_URL (the Neon connection string the live API uses).
+# Needs the secret DATABASE_URL in the repository's Production environment (the Neon connection string the live API uses).
 # Until it is set, every run skips without touching anything.
 name: Demo data
 
@@ -31,6 +31,8 @@ jobs:
   demo-data:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # DATABASE_URL is stored as a secret of the "Production" environment.
+    environment: Production
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
