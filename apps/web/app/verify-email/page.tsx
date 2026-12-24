@@ -37,7 +37,7 @@ function Confirmed({ again }: { again: boolean }) {
     <div className="form">
       <h1>{again ? 'Your email is confirmed' : 'Email confirmed'}</h1>
       <p className="muted">
-        {again ? 'This link was used already, and your email is confirmed. There is nothing else to do.' : 'Thanks. You can now invite people and upgrade your plan.'}
+        {again ? 'Your email was confirmed already, so there is nothing else to do here.' : 'Thanks. You can now invite people and upgrade your plan.'}
       </p>
       <Link href="/app" className="btn btn-primary btn-block">
         Go to your workspace
