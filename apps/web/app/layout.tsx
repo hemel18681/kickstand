@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import type { Metadata, Viewport } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
 import type { ReactNode } from 'react';
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ConfigProvider>
           <FeedbackProvider>{children}</FeedbackProvider>
         </ConfigProvider>
+        <Analytics />
       </body>
     </html>
   );
