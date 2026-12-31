@@ -3,7 +3,8 @@ import { AppShell } from '@/components/app-shell';
 import { SessionProvider } from '@/components/session';
 import { TITLES } from '@/lib/titles';
 
-export const metadata = { title: { default: TITLES['/admin'], template: '%s · Kickstand' } };
+// Kept out of search: signed-in, account and demo-billing pages.
+export const metadata = { title: { default: TITLES['/admin'], template: '%s · Kickstand' }, robots: { index: false, follow: true } };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (

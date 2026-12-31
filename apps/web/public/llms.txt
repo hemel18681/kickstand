@@ -1,0 +1,17 @@
+# Kickstand
+
+> An open-source, multi-tenant SaaS starter on NestJS and Next.js. A portfolio project by Asif Uddin Ahmed Hemel, a full-stack engineer working with Node.js, NestJS, Docker and AWS.
+
+Kickstand gives a new SaaS product the parts every one needs: sign-in, workspaces with roles and invitations, Stripe billing, an audit log, API keys, webhooks and an admin panel. The live demo signs you in as a sample owner, member or platform admin with one click; billing and email run in demo mode and the data resets every night.
+
+## Pages
+
+- [Home](https://kickstand-demo.vercel.app/): what Kickstand includes
+- [Live demo](https://kickstand-demo.vercel.app/demo): sign in as a sample person with one click
+- [Privacy](https://kickstand-demo.vercel.app/privacy)
+- [Terms](https://kickstand-demo.vercel.app/terms)
+
+## Source and author
+
+- [Source code on GitHub](https://github.com/hemel18681/kickstand) (MIT licence)
+- [Asif Uddin Ahmed Hemel, portfolio](https://hemel18681.netlify.app)
